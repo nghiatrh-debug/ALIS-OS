@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HSE Command Center — Quản trị An toàn Công trường</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .card { background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #F8FAFC; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  </style>
+</head>
+<body class="antialiased pb-20 lg:pb-0">
+  <div class="min-h-screen flex">
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="hidden lg:flex sticky top-0 left-0 h-screen w-64 bg-white border-r border-slate-200 flex-col">
+      <div class="h-16 px-5 flex items-center gap-2.5 border-b border-slate-200">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">HSE</div>
+        <div>
+          <div class="text-sm font-bold text-slate-900 leading-tight">HSE Command</div>
+          <div class="text-[11px] text-slate-500 font-medium">CĐT • TVGS • Nhà thầu</div>
+        </div>
+      </div>
+
+      <div class="p-3 border-b border-slate-100">
+        <button onclick="openIssueModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          <span>+ Ghi nhận vấn đề mới</span>
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <div class="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Quy trình vận hành</div>
+        <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Tổng quan An toàn</span>
+        </button>
+        <button onclick="switchTab('feed')" id="nav-feed" class="nav-btn w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-lg">
+          <span class="flex items-center gap-3">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+            <span>1. Hoạt động ngày</span>
+          </span>
+          <span id="badge-open-vd" class="font-mono-num text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">0</span>
+        </button>
+        <button onclick="switchTab('submit')" id="nav-submit" class="nav-btn w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg">
+          <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+          <span>2. HSE Tổng hợp & Nộp</span>
+        </button>
+        <button onclick="switchTab('approve')" id="nav-approve" class="nav-btn w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-lg">
+          <span class="flex items-center gap-3">
+            <i data-lucide="file-check-2" class="w-4 h-4"></i>
+            <span>3. TVGS Duyệt & PDF</span>
+          </span>
+          <span id="badge-pending-bc" class="font-mono-num text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">0</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-slate-200 bg-slate-50/70">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-semibold text-xs" id="user-avatar">US</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-semibold text-slate-900 truncate" id="user-name">Đang tải...</div>
+            <div class="text-[11px] text-slate-500 truncate" id="user-role">...</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN WRAPPER -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- TOPBAR -->
+      <header class="sticky top-0 z-20 h-14 lg:h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="lg:hidden w-7 h-7 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">HSE</div>
+          <div class="min-w-0">
+            <div id="project-name" class="text-xs lg:text-sm font-bold text-slate-900 truncate">KHU DÂN CƯ HỖN HỢP CN8-2</div>
+            <div id="breadcrumb-current" class="text-[11px] text-slate-500 truncate">Tổng quan An toàn</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative hidden md:block">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="globalSearch" oninput="renderAll()" type="text" placeholder="Tìm mã, Zone, tầng, đơn vị..." class="pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg w-56 focus:outline-none focus:bg-white focus:border-blue-500" />
+          </div>
+          <button onclick="loadData()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs lg:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Làm mới</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- BANNER CẢNH BÁO KHI TVGS YÊU CẦU SỬA BÁO CÁO -->
+      <div id="rejectedAlertBanner" class="hidden bg-red-600 text-white px-4 py-3 shadow-sm">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs sm:text-sm">
+            <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0"></i>
+            <span id="rejectedAlertText">TVGS đã trả lại báo cáo yêu cầu chỉnh sửa!</span>
+          </div>
+          <button id="rejectedAlertBtn" class="px-3 py-1 text-xs font-bold bg-white text-red-700 rounded-md hover:bg-red-50 shrink-0">
+            Bấm để chỉnh sửa ngay →
+          </button>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT -->
+      <main class="flex-1 p-3.5 lg:p-6 max-w-[1600px] w-full mx-auto space-y-5">
+        <div id="toast" class="fixed top-16 right-4 z-50 hidden items-center gap-2 px-4 py-3 rounded-lg border text-xs sm:text-sm font-medium shadow-lg"></div>
+
+        <!-- TAB 0: TỔNG QUAN -->
+        <section id="tab-overview" class="space-y-5">
+          <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 lg:gap-4">
+            <div class="card p-4 lg:p-5">
+              <div class="flex items-center justify-between text-slate-500 text-[11px] font-semibold uppercase">
+                <span>Vấn đề đang mở</span>
+                <i data-lucide="alert-circle" class="w-4 h-4 text-red-600"></i>
+              </div>
+              <div class="mt-2.5 flex items-baseline justify-between">
+                <div id="kpi-open" class="text-2xl lg:text-3xl font-bold text-red-600 font-mono-num">0</div>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">Tồn đọng</span>
+              </div>
+            </div>
+            <div class="card p-4 lg:p-5">
+              <div class="flex items-center justify-between text-slate-500 text-[11px] font-semibold uppercase">
+                <span>Đã phản hồi</span>
+                <i data-lucide="message-square-check" class="w-4 h-4 text-blue-600"></i>
+              </div>
+              <div class="mt-2.5 flex items-baseline justify-between">
+                <div id="kpi-replied" class="text-2xl lg:text-3xl font-bold text-blue-600 font-mono-num">0</div>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">Chờ đóng</span>
+              </div>
+            </div>
+            <div class="card p-4 lg:p-5">
+              <div class="flex items-center justify-between text-slate-500 text-[11px] font-semibold uppercase">
+                <span>BC chờ duyệt</span>
+                <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+              </div>
+              <div class="mt-2.5 flex items-baseline justify-between">
+                <div id="kpi-pending" class="text-2xl lg:text-3xl font-bold text-slate-900 font-mono-num">0</div>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">Chờ TVGS</span>
+              </div>
+            </div>
+            <div class="card p-4 lg:p-5">
+              <div class="flex items-center justify-between text-slate-500 text-[11px] font-semibold uppercase">
+                <span>PDF đã xuất</span>
+                <i data-lucide="file-check" class="w-4 h-4 text-emerald-600"></i>
+              </div>
+              <div class="mt-2.5 flex items-baseline justify-between">
+                <div id="kpi-approved" class="text-2xl lg:text-3xl font-bold text-emerald-600 font-mono-num">0</div>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Lưu Drive</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="card p-4 lg:p-5 lg:col-span-8">
+              <h2 class="text-sm font-semibold text-slate-900 mb-3">Biểu đồ Nhân lực & Thiết bị qua các ngày</h2>
+              <div class="h-56"><canvas id="manpowerChart"></canvas></div>
+            </div>
+            <div class="card p-4 lg:p-5 lg:col-span-4">
+              <h2 class="text-sm font-semibold text-slate-900 mb-3">Tình trạng xử lý Vấn đề</h2>
+              <div class="h-56 flex items-center justify-center"><canvas id="statusChart"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1: HOẠT ĐỘNG TRONG NGÀY -->
+        <section id="tab-feed" class="hidden space-y-4">
+          <div class="card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h1 class="text-base font-bold text-slate-900">1. Hoạt động An toàn trong ngày</h1>
+                <p class="text-xs text-slate-500">Ghi nhận theo Zone/Tầng, chỉ định đơn vị phản hồi và xác nhận Đóng khi đạt</p>
+              </div>
+              <button onclick="openIssueModal()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">
+                <i data-lucide="plus" class="w-4 h-4"></i> Ghi nhận vấn đề
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:flex gap-2">
+              <select id="feedStatusFilter" onchange="renderFeed()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="Mới mở">Mới mở</option>
+                <option value="Đã phản hồi">Đã phản hồi</option>
+                <option value="Đã đóng">Đã đóng</option>
+              </select>
+              <select id="feedUnitFilter" onchange="renderFeed()" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <option value="all">Tất cả đơn vị phản hồi</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="feed-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- TAB 2: HSE TỔNG HỢP & NỘP BÁO CÁO (HỖ TRỢ CHỈNH SỬA KHI BỊ TRẢ VỀ) -->
+        <section id="tab-submit" class="hidden space-y-4">
+          <div class="card p-4 lg:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h1 id="submitFormTitle" class="text-base font-bold text-slate-900">2. HSE Tổng hợp cuối ngày & Nộp báo cáo</h1>
+                <p class="text-xs text-slate-500">Quân số & thiết bị tự động kế thừa từ hôm trước. Các vấn đề chưa đóng tự động nối tiếp sang hôm nay.</p>
+              </div>
+              <button type="button" id="btnCancelEdit" onclick="cancelEditMode()" class="hidden px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md">
+                Hủy sửa (Về tạo mới)
+              </button>
+            </div>
+
+            <!-- Khung hiển thị ý kiến TVGS khi đang ở chế độ Sửa -->
+            <div id="editRejectBox" class="hidden mt-4 p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 space-y-1">
+              <div class="font-bold text-red-700 flex items-center gap-1.5">
+                <i data-lucide="message-circle-warning" class="w-4 h-4"></i>
+                <span>YÊU CẦU CHỈNH SỬA TỪ TVGS:</span>
+              </div>
+              <div id="editRejectComment" class="font-medium"></div>
+            </div>
+
+            <!-- Thống kê tự động vấn đề hôm nay + tồn đọng -->
+            <div class="grid grid-cols-3 gap-2.5 my-4">
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-center">
+                <div class="text-[11px] text-slate-500">Tổng vấn đề báo cáo</div>
+                <div id="sum-total" class="text-xl font-bold font-mono-num text-slate-900 mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-lg bg-emerald-50/60 border border-emerald-200 text-center">
+                <div class="text-[11px] text-emerald-700">Đã đóng</div>
+                <div id="sum-closed" class="text-xl font-bold font-mono-num text-emerald-700 mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-lg bg-amber-50/60 border border-amber-200 text-center">
+                <div class="text-[11px] text-amber-700">Tồn chuyển tiếp</div>
+                <div id="sum-open" class="text-xl font-bold font-mono-num text-amber-700 mt-0.5">0</div>
+              </div>
+            </div>
+
+            <form id="submitReportForm" onsubmit="handleNopBaoCao(event)" class="space-y-5 text-sm">
+              <!-- Thời tiết -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Thời tiết Sáng</label>
+                  <input id="s_ttSang" type="text" value="Nắng nhẹ / Sunny" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Thời tiết Chiều</label>
+                  <input id="s_ttChieu" type="text" value="Nắng / Sunny" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nhiệt độ</label>
+                  <input id="s_nhietDo" type="text" value="27°C - 32°C" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono-num" />
+                </div>
+              </div>
+
+              <!-- Bảng Nhân lực & Thiết bị linh hoạt (Tự kế thừa + Thêm/Xóa đầu việc) -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Cột Nhân lực -->
+                <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50/40">
+                  <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold uppercase text-blue-900">Nhân lực (Tổng: <span id="totalManpowerLabel" class="font-mono-num text-blue-600">0</span>)</span>
+                    <button type="button" onclick="addDynamicRow('manpower')" class="text-xs font-semibold text-blue-600 hover:underline">+ Thêm tổ đội</button>
+                  </div>
+                  <div id="manpowerListContainer" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- Cột Thiết bị -->
+                <div class="border border-slate-200 rounded-lg p-3.5 bg-slate-50/40">
+                  <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold uppercase text-blue-900">Thiết bị / Máy móc (Tổng: <span id="totalMachineryLabel" class="font-mono-num text-blue-600">0</span>)</span>
+                    <button type="button" onclick="addDynamicRow('machinery')" class="text-xs font-semibold text-blue-600 hover:underline">+ Thêm thiết bị</button>
+                  </div>
+                  <div id="machineryListContainer" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+                </div>
+              </div>
+
+              <!-- Danh sách vấn đề tự động gom vào báo cáo -->
+              <div class="border border-slate-200 rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold uppercase text-slate-800">Danh sách vấn đề tự động tổng hợp vào báo cáo</span>
+                  <button type="button" onclick="openIssueModal()" class="text-xs font-semibold text-blue-600 hover:underline">+ Thêm vấn đề mới</button>
+                </div>
+                <div id="summaryIssuesPreview" class="space-y-1.5 text-xs text-slate-600 max-h-48 overflow-y-auto"></div>
+              </div>
+
+              <!-- Đánh giá chung & Ghi chú -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Đánh giá mức độ an toàn</label>
+                  <select id="s_mucDoAnToan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    <option>Bình thường</option><option>Cần lưu ý</option><option>Có sự cố</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú tình hình Sức khỏe & An toàn trong ngày</label>
+                  <input id="s_ghiChu" type="text" value="Tình hình An toàn lao động tại công trường đảm bảo / On-site occupational safety conditions are fully maintained and guaranteed." required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                </div>
+              </div>
+
+              <div class="flex justify-end pt-2">
+                <button type="submit" id="btnNopBC" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                  <span id="btnNopBCText">Nộp Báo cáo cho TVGS duyệt</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 3: TVGS DUYỆT & XUẤT PDF -->
+        <section id="tab-approve" class="hidden space-y-4">
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-base font-bold text-slate-900">3. TVGS Xác nhận & Xuất PDF báo cáo CĐT</h1>
+              <p class="text-xs text-slate-500">Bấm Duyệt để xuất file PDF chuẩn mẫu dự án kèm ảnh Before/After và lưu Drive</p>
+            </div>
+            <select id="approveFilter" onchange="renderApproveList()" class="text-xs sm:text-sm bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="Chờ duyệt">Chờ duyệt</option>
+              <option value="Đã duyệt">Đã duyệt (Có PDF)</option>
+              <option value="Yêu cầu sửa">Yêu cầu sửa</option>
+            </select>
+          </div>
+
+          <div id="approve-list-container" class="space-y-3"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- NÚT NỔI (FAB) GHI NHẬN VẤN ĐỀ MỚI CHO ĐIỆN THOẠI & TABLET -->
+  <button onclick="openIssueModal()" title="Ghi nhận vấn đề mới" class="fixed bottom-20 lg:bottom-7 right-4 lg:right-7 z-40 flex items-center gap-2 px-4 py-3.5 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-semibold text-sm shadow-lg transition-transform">
+    <i data-lucide="camera" class="w-5 h-5"></i>
+    <span>Ghi nhận</span>
+  </button>
+
+  <!-- THANH ĐIỀU HƯỚNG DƯỚI ĐÁY MÀN HÌNH (CHỈ HIỆN TRÊN ĐIỆN THOẠI) -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-4">
+    <button onclick="switchTab('overview')" id="mnav-overview" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-blue-600">
+      <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+      <span>Tổng quan</span>
+    </button>
+    <button onclick="switchTab('feed')" id="mnav-feed" class="relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+      <i data-lucide="activity" class="w-5 h-5"></i>
+      <span>Hoạt động</span>
+      <span id="mbadge-open" class="hidden absolute top-1.5 right-4 font-mono-num text-[10px] font-bold px-1 rounded-full bg-red-600 text-white">0</span>
+    </button>
+    <button onclick="switchTab('submit')" id="mnav-submit" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+      <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+      <span>Nộp BC</span>
+    </button>
+    <button onclick="switchTab('approve')" id="mnav-approve" class="relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500">
+      <i data-lucide="file-check-2" class="w-5 h-5"></i>
+      <span>Duyệt PDF</span>
+      <span id="mbadge-pending" class="hidden absolute top-1.5 right-4 font-mono-num text-[10px] font-bold px-1 rounded-full bg-amber-500 text-white">0</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: TẠO VẤN ĐỀ MỚI (CÓ ZONE, TẦNG/TRỤC, ĐƠN VỊ PHẢN HỒI) -->
+  <div id="issueModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4 overflow-y-auto">
+    <div class="card w-full max-w-lg p-5 my-4 shadow-xl">
+      <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Ghi nhận vấn đề an toàn mới</h3>
+        <button onclick="closeModal('issueModal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="issueForm" onsubmit="submitIssue(event)" class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Khu vực (Zone)</label>
+            <select id="i_khuVuc" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Vị trí (Tầng)</label>
+            <select id="i_viTri" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Chi tiết trục (nếu có)</label>
+            <input id="i_viTriChiTiet" type="text" placeholder="VD: Trục 9-12/A-F" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mức độ rủi ro</label>
+            <select id="i_ruiRo" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm">
+              <option>Khẩn cấp</option><option selected>Trung bình</option><option>Thấp</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hạng mục an toàn</label>
+            <select id="i_hangMuc" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Đơn vị yêu cầu phản hồi</label>
+            <select id="i_donViPhanHoi" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-medium text-blue-900 bg-blue-50/40"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nội dung vấn đề cần xử lý</label>
+          <textarea id="i_noiDung" rows="2" required placeholder="Mô tả rõ nguy cơ mất an toàn..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Chụp / Tải Ảnh hiện trường (Before)</label>
+          <input id="i_anh" type="file" accept="image/*" capture="environment" onchange="compressImg(this, 'issueImg', 'prev_issue')" class="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-md file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold" />
+          <img id="prev_issue" class="hidden mt-2 h-32 w-full object-cover rounded-lg border border-slate-200" />
+        </div>
+        <div class="pt-2.5 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('issueModal')" class="px-4 py-2 text-sm text-slate-700 bg-white border border-slate-200 rounded-lg">Hủy</button>
+          <button type="submit" id="btnSaveIssue" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Đăng vấn đề</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PHẢN HỒI XỬ LÝ VẤN ĐỀ -->
+  <div id="replyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="card w-full max-w-lg p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+        <h3 id="replyTitle" class="text-base font-bold text-slate-900">Phản hồi khắc phục</h3>
+        <button onclick="closeModal('replyModal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="replyForm" onsubmit="submitReply(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nội dung đã khắc phục / Giải trình</label>
+          <textarea id="r_noiDung" rows="3" required placeholder="Đã bổ sung nắp che mưa và đấu dây tiếp địa..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Chụp / Tải Ảnh sau khi xử lý (After)</label>
+          <input id="r_anh" type="file" accept="image/*" capture="environment" onchange="compressImg(this, 'replyImg', 'prev_reply')" class="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-md file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-semibold" />
+          <img id="prev_reply" class="hidden mt-2 h-32 w-full object-cover rounded-lg border border-slate-200" />
+        </div>
+        <div class="pt-2.5 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('replyModal')" class="px-4 py-2 text-sm text-slate-700 bg-white border border-slate-200 rounded-lg">Hủy</button>
+          <button type="submit" id="btnSaveReply" class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">Gửi phản hồi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: TVGS YÊU CẦU SỬA BÁO CÁO -->
+  <div id="rejectModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="card w-full max-w-md p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="rejectTitle" class="text-base font-bold text-slate-900">Yêu cầu sửa báo cáo</h3>
+        <button onclick="closeModal('rejectModal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <textarea id="rejectReason" rows="3" placeholder="Nhập rõ ý kiến cần HSE chỉnh sửa..." class="w-full text-sm p-3 border border-slate-300 rounded-lg"></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button onclick="closeModal('rejectModal')" class="px-3.5 py-2 text-sm text-slate-700 bg-white border border-slate-200 rounded-lg">Hủy</button>
+        <button onclick="confirmRejectReport()" class="px-3.5 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg">Gửi yêu cầu sửa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      raw: null,
+      currentTab: 'overview',
+      activeIssueId: null,
+      activeReportId: null,
+      editingReportId: null,
+      manpowerList: [],
+      machineryList: [],
+      charts: {}
+    };
+    let imgBuf = { issueImg: "", replyImg: "" };
+    const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      switchTab('overview');
+      loadData();
+    });
+
+    function loadData() {
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => { state.raw = res; initUI(); })
+          .withFailureHandler(err => showToast("Lỗi tải dữ liệu: " + err.message, "error"))
+          .getDashboardData();
+      }
+    }
+
+    function initUI() {
+      document.getElementById('project-name').textContent = state.raw.projectName;
+      document.getElementById('user-name').textContent = state.raw.currentUser.Ho_Ten;
+      document.getElementById('user-role').textContent = `${state.raw.currentUser.Vai_Tro} • ${state.raw.currentUser.Don_Vi || ''}`;
+      const initials = (state.raw.currentUser.Ho_Ten || "US").split(" ").map(w => w[0]).slice(-2).join("").toUpperCase();
+      document.getElementById('user-avatar').textContent = initials;
+
+      const fill = (id, arr) => {
+        document.getElementById(id).innerHTML = (arr && arr.length ? arr : ["Mặc định"]).map(v => `<option value="${v}">${v}</option>`).join('');
+      };
+      fill('i_khuVuc', state.raw.danhMuc.khuVuc);
+      fill('i_viTri', state.raw.danhMuc.viTri);
+      fill('i_hangMuc', state.raw.danhMuc.hangMuc);
+      fill('i_donViPhanHoi', state.raw.danhMuc.donViPhanHoi);
+
+      const unitFilter = document.getElementById('feedUnitFilter');
+      unitFilter.innerHTML = `<option value="all">Tất cả đơn vị phản hồi</option>` +
+        (state.raw.danhMuc.donViPhanHoi || []).map(v => `<option value="${v}">${v}</option>`).join('');
+
+      if (!state.editingReportId) {
+        state.manpowerList = JSON.parse(JSON.stringify(state.raw.inheritedManpower || []));
+        state.machineryList = JSON.parse(JSON.stringify(state.raw.inheritedMachinery || []));
+        renderDynamicLists();
+      }
+
+      checkRejectedAlert();
+      renderAll();
+    }
+
+    function checkRejectedAlert() {
+      const rejected = (state.raw.baoCaoNgay || []).find(b => b.Trang_Thai === "Yêu cầu sửa");
+      const banner = document.getElementById('rejectedAlertBanner');
+      if (rejected) {
+        document.getElementById('rejectedAlertText').textContent =
+          `Báo cáo ${rejected.Report_ID} bị TVGS yêu cầu sửa: "${rejected.Nhan_Xet_TVGS}"`;
+        document.getElementById('rejectedAlertBtn').onclick = () => editRejectedReport(rejected.Report_ID);
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function editRejectedReport(reportId) {
+      const bc = (state.raw.baoCaoNgay || []).find(b => b.Report_ID === reportId);
+      if (!bc) return;
+      state.editingReportId = reportId;
+      document.getElementById('submitFormTitle').textContent = `Chỉnh sửa Báo cáo bị trả về: ${reportId}`;
+      document.getElementById('btnNopBCText').textContent = `Cập nhật & Nộp lại ${reportId}`;
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+      document.getElementById('editRejectBox').classList.remove('hidden');
+      document.getElementById('editRejectComment').textContent = bc.Nhan_Xet_TVGS || "Vui lòng kiểm tra và bổ sung thông tin.";
+
+      document.getElementById('s_ttSang').value = bc.Thoi_Tiet_Sang || "Nắng nhẹ / Sunny";
+      document.getElementById('s_ttChieu').value = bc.Thoi_Tiet_Chieu || "Nắng / Sunny";
+      document.getElementById('s_nhietDo').value = bc.Nhiet_Do || "27°C - 32°C";
+      document.getElementById('s_mucDoAnToan').value = bc.Muc_Do_An_Toan || "Bình thường";
+      document.getElementById('s_ghiChu').value = bc.Ghi_Chu_Tong_Hop || "";
+
+      try { state.manpowerList = JSON.parse(bc.Chi_Tiet_Nhan_Luc_JSON || "[]"); } catch (e) {}
+      try { state.machineryList = JSON.parse(bc.Chi_Tiet_Thiet_Bi_JSON || "[]"); } catch (e) {}
+      renderDynamicLists();
+      switchTab('submit');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEditMode() {
+      state.editingReportId = null;
+      document.getElementById('submitFormTitle').textContent = "2. HSE Tổng hợp cuối ngày & Nộp báo cáo";
+      document.getElementById('btnNopBCText').textContent = "Nộp Báo cáo cho TVGS duyệt";
+      document.getElementById('btnCancelEdit').classList.add('hidden');
+      document.getElementById('editRejectBox').classList.add('hidden');
+      state.manpowerList = JSON.parse(JSON.stringify(state.raw.inheritedManpower || []));
+      state.machineryList = JSON.parse(JSON.stringify(state.raw.inheritedMachinery || []));
+      renderDynamicLists();
+    }
+
+    function renderDynamicLists() {
+      const mpBox = document.getElementById('manpowerListContainer');
+      mpBox.innerHTML = state.manpowerList.map((item, idx) => `
+        <div class="flex items-center gap-1.5">
+          <input type="text" value="${item.role}" onchange="state.manpowerList[${idx}].role=this.value" class="flex-1 text-xs border border-slate-200 rounded px-2 py-1.5 bg-white" />
+          <input type="number" min="0" value="${item.count}" oninput="state.manpowerList[${idx}].count=Number(this.value)||0; updateTotals();" class="w-16 text-xs text-right font-mono-num border border-slate-200 rounded px-2 py-1.5 bg-white" />
+          <button type="button" onclick="removeDynamicRow('manpower', ${idx})" class="p-1 text-slate-400 hover:text-red-600">×</button>
+        </div>
+      `).join('');
+
+      const mcBox = document.getElementById('machineryListContainer');
+      mcBox.innerHTML = state.machineryList.map((item, idx) => `
+        <div class="flex items-center gap-1.5">
+          <input type="text" value="${item.name}" onchange="state.machineryList[${idx}].name=this.value" class="flex-1 text-xs border border-slate-200 rounded px-2 py-1.5 bg-white" />
+          <input type="number" min="0" value="${item.count}" oninput="state.machineryList[${idx}].count=Number(this.value)||0; updateTotals();" class="w-16 text-xs text-right font-mono-num border border-slate-200 rounded px-2 py-1.5 bg-white" />
+          <button type="button" onclick="removeDynamicRow('machinery', ${idx})" class="p-1 text-slate-400 hover:text-red-600">×</button>
+        </div>
+      `).join('');
+
+      updateTotals();
+    }
+
+    function addDynamicRow(type) {
+      if (type === 'manpower') state.manpowerList.push({ role: "Tổ đội bổ sung", count: 1 });
+      else state.machineryList.push({ name: "Thiết bị bổ sung", count: 1 });
+      renderDynamicLists();
+    }
+
+    function removeDynamicRow(type, idx) {
+      if (type === 'manpower') state.manpowerList.splice(idx, 1);
+      else state.machineryList.splice(idx, 1);
+      renderDynamicLists();
+    }
+
+    function updateTotals() {
+      const tMp = state.manpowerList.reduce((s, x) => s + (Number(x.count) || 0), 0);
+      const tMc = state.machineryList.reduce((s, x) => s + (Number(x.count) || 0), 0);
+      document.getElementById('totalManpowerLabel').textContent = tMp;
+      document.getElementById('totalMachineryLabel').textContent = tMc;
+    }
+
+    function renderAll() {
+      if (!state.raw) return;
+      renderKPIsAndCharts();
+      renderFeed();
+      renderTodaySummary();
+      renderApproveList();
+      lucide.createIcons();
+    }
+
+    function badge(t) {
+      const m = {
+        "Mới mở": "bg-red-50 text-red-700 border-red-200",
+        "Đã phản hồi": "bg-blue-50 text-blue-700 border-blue-200",
+        "Đã đóng": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "Chờ duyệt": "bg-amber-50 text-amber-700 border-amber-200",
+        "Đã duyệt": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "Yêu cầu sửa": "bg-red-50 text-red-700 border-red-200",
+        "Khẩn cấp": "bg-red-50 text-red-700 border-red-200",
+        "Trung bình": "bg-amber-50 text-amber-700 border-amber-200",
+        "Thấp": "bg-emerald-50 text-emerald-700 border-emerald-200"
+      };
+      return `<span class="inline-flex px-2 py-0.5 rounded-md text-[11px] font-medium border ${m[t] || 'bg-slate-100 text-slate-700 border-slate-200'}">${t || "—"}</span>`;
+    }
+
+    function renderKPIsAndCharts() {
+      const vds = state.raw.nhatKyVanDe;
+      const bcs = state.raw.baoCaoNgay;
+      const openCnt = vds.filter(v => v.Trang_Thai !== "Đã đóng").length;
+      const repliedCnt = vds.filter(v => v.Trang_Thai === "Đã phản hồi").length;
+      const pendingBc = bcs.filter(b => b.Trang_Thai === "Chờ duyệt").length;
+      const approvedBc = bcs.filter(b => b.Trang_Thai === "Đã duyệt").length;
+
+      document.getElementById('kpi-open').textContent = openCnt;
+      document.getElementById('kpi-replied').textContent = repliedCnt;
+      document.getElementById('kpi-pending').textContent = pendingBc;
+      document.getElementById('kpi-approved').textContent = approvedBc;
+      document.getElementById('badge-open-vd').textContent = openCnt;
+      document.getElementById('badge-pending-bc').textContent = pendingBc;
+
+      const mbOpen = document.getElementById('mbadge-open');
+      mbOpen.textContent = openCnt; mbOpen.classList.toggle('hidden', openCnt === 0);
+      const mbPen = document.getElementById('mbadge-pending');
+      mbPen.textContent = pendingBc; mbPen.classList.toggle('hidden', pendingBc === 0);
+
+      const ctx1 = document.getElementById('manpowerChart').getContext('2d');
+      if (state.charts.c1) state.charts.c1.destroy();
+      const recent = [...bcs].slice(0, 7).reverse();
+      state.charts.c1 = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: recent.map(r => String(r.Ngay_Bao_Cao || "").slice(0, 10)),
+          datasets: [
+            { label: 'Công nhân', data: recent.map(r => Number(r.Tong_Cong_Nhan) || 0), backgroundColor: '#2563EB', borderRadius: 4 },
+            { label: 'Máy móc', data: recent.map(r => Number(r.Tong_May_Moc) || 0), backgroundColor: '#94A3B8', borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      const ctx2 = document.getElementById('statusChart').getContext('2d');
+      if (state.charts.c2) state.charts.c2.destroy();
+      state.charts.c2 = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: ['Mới mở', 'Đã phản hồi', 'Đã đóng'],
+          datasets: [{
+            data: [vds.filter(v => v.Trang_Thai === "Mới mở").length, repliedCnt, vds.filter(v => v.Trang_Thai === "Đã đóng").length],
+            backgroundColor: ['#EF4444', '#2563EB', '#10B981'], borderWidth: 0
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    function renderFeed() {
+      const q = (document.getElementById('globalSearch').value || "").toLowerCase();
+      const st = document.getElementById('feedStatusFilter').value;
+      const unit = document.getElementById('feedUnitFilter').value;
+      const items = state.raw.nhatKyVanDe.filter(v =>
+        (st === 'all' || v.Trang_Thai === st) &&
+        (unit === 'all' || v.Don_Vi_Phan_Hoi === unit) &&
+        (!q || JSON.stringify(v).toLowerCase().includes(q))
+      );
+      const box = document.getElementById('feed-container');
+      const myEmail = (state.raw.currentUser.Email || "").toLowerCase();
+      const isTVGS = state.raw.currentUser.Vai_Tro === "Tư vấn giám sát";
+
+      if (!items.length) {
+        box.innerHTML = `<div class="col-span-full card p-8 text-center text-sm text-slate-500">Không có vấn đề nào phù hợp.</div>`;
+        return;
+      }
+
+      box.innerHTML = items.map(v => {
+        const canClose = v.Trang_Thai !== "Đã đóng" && (String(v.Nguoi_Tao || "").toLowerCase() === myEmail || isTVGS);
+        return `
+          <div class="card p-4 flex flex-col justify-between space-y-3">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-mono-num text-xs font-bold text-slate-900">${v.Ma_Van_De}</span>
+                  <span class="text-xs font-semibold text-blue-700 ml-1.5">${v.Khu_Vuc} • ${v.Vi_Tri}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">${badge(v.Muc_Do_Rui_Ro)} ${badge(v.Trang_Thai)}</div>
+              </div>
+
+              <div class="text-[11px] text-slate-600">
+                Đơn vị xử lý: <span class="font-semibold text-slate-900">${v.Don_Vi_Phan_Hoi}</span> • <span class="text-slate-500">${v.Hang_Muc}</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                <div class="text-slate-800 font-medium">${v.Noi_Dung_Van_De}</div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Nêu bởi: <b>${v.Nguoi_Tao}</b></span>
+                  ${v.Anh_Van_De ? `<a href="${v.Anh_Van_De}" target="_blank" class="text-blue-600 font-semibold hover:underline">📷 Ảnh Before</a>` : ''}
+                </div>
+              </div>
+
+              ${v.Noi_Dung_Phan_Hoi || v.Anh_Phan_Hoi ? `
+                <div class="p-3 rounded-lg bg-emerald-50/60 border border-emerald-200 text-xs space-y-1.5">
+                  <div class="text-emerald-900"><b>Phản hồi:</b> ${v.Noi_Dung_Phan_Hoi || "Đã gửi ảnh khắc phục"}</div>
+                  <div class="flex items-center justify-between text-[11px] text-emerald-700">
+                    <span>Bởi: ${v.Nguoi_Phan_Hoi}</span>
+                    ${v.Anh_Phan_Hoi ? `<a href="${v.Anh_Phan_Hoi}" target="_blank" class="font-semibold hover:underline">📷 Ảnh After</a>` : ''}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+              ${v.Trang_Thai !== "Đã đóng" ? `
+                <button onclick="openReplyModal('${v.Ma_Van_De}')" class="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg">
+                  Phản hồi / Ảnh After
+                </button>
+              ` : `<span class="text-xs text-emerald-700 font-medium">✓ Đã đóng</span>`}
+              ${canClose ? `
+                <button onclick="handleCloseIssue('${v.Ma_Van_De}')" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
+                  Xác nhận Đóng
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTodaySummary() {
+      const today = state.raw.todayStr;
+      // Tự động gom: Vấn đề phát sinh hôm nay + Mọi vấn đề tồn đọng chưa đóng từ ngày trước
+      const list = state.raw.nhatKyVanDe.filter(v =>
+        String(v.Ngay_Ghi_Nhan || "").startsWith(today) || v.Trang_Thai !== "Đã đóng"
+      );
+      const closed = list.filter(v => v.Trang_Thai === "Đã đóng").length;
+      document.getElementById('sum-total').textContent = list.length;
+      document.getElementById('sum-closed').textContent = closed;
+      document.getElementById('sum-open').textContent = list.length - closed;
+
+      const box = document.getElementById('summaryIssuesPreview');
+      if (!list.length) {
+        box.innerHTML = `<div class="text-slate-400 italic">Không có vấn đề an toàn nào trong danh sách tổng hợp.</div>`;
+        return;
+      }
+      box.innerHTML = list.map(v => {
+        const isCarryOver = !String(v.Ngay_Ghi_Nhan || "").startsWith(today) && v.Trang_Thai !== "Đã đóng";
+        return `
+          <div class="flex items-center justify-between gap-2 p-2 rounded bg-slate-50 border border-slate-200">
+            <div class="min-w-0 truncate">
+              <span class="font-mono-num font-bold text-slate-900">${v.Ma_Van_De}</span>
+              ${isCarryOver ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 rounded">Tồn từ ${String(v.Ngay_Ghi_Nhan).slice(5,10)}</span>` : ''}
+              <span class="ml-1 text-slate-700">${v.Noi_Dung_Van_De}</span>
+            </div>
+            <div class="shrink-0">${badge(v.Trang_Thai)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderApproveList() {
+      const st = document.getElementById('approveFilter').value;
+      const items = state.raw.baoCaoNgay.filter(b => st === 'all' || b.Trang_Thai === st);
+      const box = document.getElementById('approve-list-container');
+      if (!items.length) {
+        box.innerHTML = `<div class="card p-8 text-center text-sm text-slate-500">Chưa có báo cáo ngày nào được nộp.</div>`;
+        return;
+      }
+      box.innerHTML = items.map(b => `
+        <div class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono-num text-sm font-bold text-slate-900">${b.Report_ID}</span>
+              <span class="font-mono-num text-xs text-slate-500">${String(b.Ngay_Bao_Cao || "").slice(0, 16)}</span>
+              ${badge(b.Trang_Thai)}
+            </div>
+            <div class="text-xs text-slate-600">
+              Quân số: <b class="font-mono-num text-slate-900">${b.Tong_Cong_Nhan}</b> người • Thiết bị: <b class="font-mono-num text-slate-900">${b.Tong_May_Moc}</b> • Vấn đề (Đóng/Tổng): <b class="font-mono-num text-emerald-700">${b.Da_Dong}/${b.Tong_Van_De}</b>
+            </div>
+            <div class="text-xs text-slate-700">${b.Ghi_Chu_Tong_Hop || ""}</div>
+            ${b.Nhan_Xet_TVGS ? `<div class="text-xs font-medium text-red-600">Ý kiến TVGS: ${b.Nhan_Xet_TVGS}</div>` : ''}
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            ${b.File_PDF_URL ? `
+              <a href="${b.File_PDF_URL}" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg">
+                📄 Mở file PDF
+              </a>
+            ` : `
+              <button onclick="handleApprovePDF('${b.Report_ID}')" class="px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
+                Duyệt & Xuất PDF
+              </button>
+              <button onclick="openRejectModal('${b.Report_ID}')" class="px-3 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg">
+                Yêu cầu sửa
+              </button>
+            `}
+            ${b.Trang_Thai === "Yêu cầu sửa" ? `
+              <button onclick="editRejectedReport('${b.Report_ID}')" class="px-3 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg">
+                Sửa lại
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // NÉN ẢNH CLIENT-SIDE
+    function compressImg(input, bufKey, previewId) {
+      const file = input.files[0];
+      if (!file) { imgBuf[bufKey] = ""; return; }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          const maxW = 1100;
+          const sc = img.width > maxW ? maxW / img.width : 1;
+          c.width = img.width * sc; c.height = img.height * sc;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          imgBuf[bufKey] = c.toDataURL('image/jpeg', 0.72);
+          const p = document.getElementById(previewId);
+          p.src = imgBuf[bufKey]; p.classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // SERVER ACTIONS
+    function openIssueModal() {
+      document.getElementById('issueForm').reset();
+      imgBuf.issueImg = ""; document.getElementById('prev_issue').classList.add('hidden');
+      showModal('issueModal');
+    }
+
+    function submitIssue(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveIssue');
+      btn.disabled = true; btn.textContent = "Đang lưu...";
+      const payload = {
+        khuVuc: document.getElementById('i_khuVuc').value,
+        viTri: document.getElementById('i_viTri').value,
+        viTriChiTiet: document.getElementById('i_viTriChiTiet').value.trim(),
+        mucDoRuiRo: document.getElementById('i_ruiRo').value,
+        hangMuc: document.getElementById('i_hangMuc').value,
+        donViPhanHoi: document.getElementById('i_donViPhanHoi').value,
+        noiDung: document.getElementById('i_noiDung').value.trim(),
+        anhBase64: imgBuf.issueImg
+      };
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => { btn.disabled = false; btn.textContent = "Đăng vấn đề"; closeModal('issueModal'); showToast(res.message, "success"); loadData(); })
+          .withFailureHandler(err => { btn.disabled = false; btn.textContent = "Đăng vấn đề"; showToast("Lỗi: " + err.message, "error"); })
+          .taoVanDeMoi(payload);
+      }
+    }
+
+    function openReplyModal(id) {
+      state.activeIssueId = id;
+      document.getElementById('replyForm').reset();
+      document.getElementById('replyTitle').textContent = "Phản hồi khắc phục — " + id;
+      imgBuf.replyImg = ""; document.getElementById('prev_reply').classList.add('hidden');
+      showModal('replyModal');
+    }
+
+    function submitReply(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveReply');
+      btn.disabled = true; btn.textContent = "Đang gửi...";
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => { btn.disabled = false; btn.textContent = "Gửi phản hồi"; closeModal('replyModal'); showToast(res.message, "success"); loadData(); })
+          .withFailureHandler(err => { btn.disabled = false; btn.textContent = "Gửi phản hồi"; showToast("Lỗi: " + err.message, "error"); })
+          .phanHoiVanDe(state.activeIssueId, document.getElementById('r_noiDung').value.trim(), imgBuf.replyImg);
+      }
+    }
+
+    function handleCloseIssue(id) {
+      if (!confirm("Xác nhận vấn đề " + id + " đã xử lý đạt yêu cầu và ĐÓNG lại?")) return;
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => { showToast(res.message, "success"); loadData(); })
+          .withFailureHandler(err => showToast("Lỗi: " + err.message, "error"))
+          .dongVanDe(id);
+      }
+    }
+
+    function handleNopBaoCao(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnNopBC');
+      btn.disabled = true;
+      document.getElementById('btnNopBCText').textContent = "Đang lưu báo cáo...";
+
+      const payload = {
+        reportId: state.editingReportId,
+        thoiTietSang: document.getElementById('s_ttSang').value,
+        thoiTietChieu: document.getElementById('s_ttChieu').value,
+        nhietDo: document.getElementById('s_nhietDo').value,
+        manpowerList: state.manpowerList,
+        machineryList: state.machineryList,
+        tongVanDe: document.getElementById('sum-total').textContent,
+        daDong: document.getElementById('sum-closed').textContent,
+        conTon: document.getElementById('sum-open').textContent,
+        mucDoAnToan: document.getElementById('s_mucDoAnToan').value,
+        ghiChuTongHop: document.getElementById('s_ghiChu').value
+      };
+
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false;
+            cancelEditMode();
+            showToast(res.message, "success");
+            loadData();
+            switchTab('approve');
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false;
+            document.getElementById('btnNopBCText').textContent = "Nộp Báo cáo cho TVGS duyệt";
+            showToast("Lỗi: " + err.message, "error");
+          })
+          .luuBaoCaoNgay(payload);
+      }
+    }
+
+    function handleApprovePDF(reportId) {
+      showToast("Đang duyệt và tạo file PDF kèm ảnh Before/After...", "info");
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => {
+            showToast(res.message, res.success ? "success" : "error");
+            if (res.success) loadData();
+          })
+          .withFailureHandler(err => showToast("Lỗi xuất PDF: " + err.message, "error"))
+          .duyetVaXuatPDF(reportId, "Đã duyệt", "Đồng ý xác nhận");
+      }
+    }
+
+    function openRejectModal(reportId) {
+      state.activeReportId = reportId;
+      document.getElementById('rejectReason').value = "";
+      document.getElementById('rejectTitle').textContent = "Yêu cầu sửa báo cáo " + reportId;
+      showModal('rejectModal');
+    }
+
+    function confirmRejectReport() {
+      const reason = document.getElementById('rejectReason').value.trim();
+      if (!reason) { showToast("Vui lòng nhập ý kiến yêu cầu sửa.", "error"); return; }
+      closeModal('rejectModal');
+      if (isGAS) {
+        google.script.run
+          .withSuccessHandler(res => { showToast(res.message, "success"); loadData(); })
+          .withFailureHandler(err => showToast("Lỗi: " + err.message, "error"))
+          .duyetVaXuatPDF(state.activeReportId, "Yêu cầu sửa", reason);
+      }
+    }
+
+    // NAVIGATION & UI HELPERS
+    function showModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+    function switchTab(tab) {
+      state.currentTab = tab;
+      ['overview', 'feed', 'submit', 'approve'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const deskBtn = document.getElementById('nav-' + t);
+        if (deskBtn) {
+          deskBtn.className = t === tab
+            ? "nav-btn w-full flex items-center justify-between px-3 py-2 text-sm font-semibold rounded-lg bg-blue-50 text-blue-700"
+            : "nav-btn w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-100";
+        }
+        const mobBtn = document.getElementById('mnav-' + t);
+        if (mobBtn) {
+          mobBtn.className = t === tab
+            ? "relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-blue-600"
+            : "relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-500";
+        }
+      });
+      const titles = { overview: 'Tổng quan An toàn', feed: '1. Hoạt động trong ngày', submit: '2. HSE Tổng hợp & Nộp', approve: '3. TVGS Duyệt & PDF' };
+      document.getElementById('breadcrumb-current').textContent = titles[tab];
+    }
+
+    function showToast(msg, type) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      const cls = type === 'error' ? 'bg-red-50 text-red-700 border-red-200'
+        : (type === 'info' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+      el.className = `fixed top-16 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg border text-xs sm:text-sm font-medium shadow-lg ${cls}`;
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+  </script>
+</body>
+</html>
