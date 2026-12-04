@@ -1,7 +1,7 @@
 ---
 document: ALIS OS Trial 1-2 Specification
-version: 0.3.0-draft
-status: DRAFT_FOR_PRODUCT_OWNER_REVIEW
+version: 0.3.0
+status: APPROVED_FOR_IMPLEMENTATION
 owner: Huỳnh Trọng Nghĩa
 date: 2026-12-05
 scope: local-only prototype
@@ -10,7 +10,7 @@ supersedes: 0.2.0-draft
 
 # ALIS OS - SPEC Trial 1-2: Agent Workspace & Permission Broker
 
-> **Trạng thái: DRAFT v0.3.0 – CHỜ PRODUCT OWNER DUYỆT.** Chưa được bắt đầu code. Bản này tiếp thu phản biện độc lập của Gemini (Strange), đã được Tổng quản chọn lọc và điều chỉnh theo phạm vi MVP và quy trình CMD-OFFICE.
+> **Trạng thái: APPROVED v0.3.0 – PRODUCT OWNER ĐÃ DUYỆT NGÀY 05-12-2026.** Được phép chuyển sang chuẩn bị triển khai theo quy trình CMD-OFFICE; chưa được bỏ qua kiểm thử độc lập, review, TREE gate hoặc lệnh phát hành của Owner.
 
 ## 1. Mục tiêu
 
