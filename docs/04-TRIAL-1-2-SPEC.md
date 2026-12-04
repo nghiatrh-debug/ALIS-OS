@@ -1,16 +1,16 @@
 ---
 document: ALIS OS Trial 1-2 Specification
-version: 0.2.0-draft
+version: 0.3.0-draft
 status: DRAFT_FOR_PRODUCT_OWNER_REVIEW
 owner: Huỳnh Trọng Nghĩa
 date: 2026-12-04
 scope: local-only prototype
-supersedes: 0.1.0-draft
+supersedes: 0.2.0-draft
 ---
 
 # ALIS OS - SPEC Trial 1-2: Agent Workspace & Permission Broker
 
-> **Trạng thái: DRAFT v0.2.0 – CHỜ PRODUCT OWNER DUYỆT.** Chưa được bắt đầu code. Bản này tiếp thu phản biện độc lập của Gemini (Strange), đã được Tổng quản chọn lọc và điều chỉnh theo phạm vi MVP và quy trình CMD-OFFICE.
+> **Trạng thái: DRAFT v0.3.0 – CHỜ PRODUCT OWNER DUYỆT.** Chưa được bắt đầu code. Bản này tiếp thu phản biện độc lập của Gemini (Strange), đã được Tổng quản chọn lọc và điều chỉnh theo phạm vi MVP và quy trình CMD-OFFICE.
 
 ## 1. Mục tiêu
 
@@ -404,7 +404,7 @@ Scripts phải kiểm tra environment/path trước thao tác phá hủy; không
 - M2 nghiệm thu độc lập sau M1.
 
 Quy trình:
-1. Product Owner duyệt SPEC v0.2.0.
+1. Product Owner duyệt SPEC v0.3.0.
 2. Developer triển khai trên feature branch; không sửa main.
 3. Tester độc lập kiểm thử milestone.
 4. Reviewer độc lập rà kiến trúc, bảo mật, diff và acceptance.
@@ -427,6 +427,11 @@ Quy trình:
 | PO-08 | Reviewer Reject | BLOCKED; Owner quyết định Retry tạo attempt mới; không auto-rework |
 | PO-09 | Repo | Feature branch; bảo toàn main/archive HSE |
 | PO-10 | Data | DEMO fixtures only |
+| PO-11 | Orca workflow patterns | Chỉ ghi nhận cho roadmap; không tích hợp coding-agent orchestration vào Trial 1-2 |
+| PO-12 | Javis token/context patterns | Đưa telemetry contract và context-budget principles vào thiết kế; chưa gọi model thật |
+| PO-13 | Tool result shaping / deterministic actions | Định hướng sau M2; Trial chỉ mock và fixture |
+| PO-14 | Plugin/CLI execution | Không chạy plugin Python, shell hoặc coding CLI trong Trial |
+| PO-15 | Knowledge connector | Second Brain chỉ read-only ở giai đoạn tích hợp sau; Trial không kết nối dữ liệu thật |
 
 ## 15. Giới hạn và giả định
 
@@ -444,4 +449,117 @@ Quy trình:
 - Trạng thái: **Chờ duyệt**
 - Ngày duyệt: Chưa có
 - Phạm vi duyệt: Chưa có
-- Ghi chú: **Không bắt đầu code cho đến khi Product Owner xác nhận duyệt SPEC v0.2.0.**
+- Ghi chú: **Không bắt đầu code cho đến khi Product Owner xác nhận duyệt SPEC v0.3.0.**
+
+## 17. Học hỏi từ Orca và Javis OS
+
+Phần này ghi nhận các pattern kiến trúc đã được Tổng quản chọn lọc từ nghiên cứu hai dự án. Đây là **định hướng kiến trúc và roadmap**, không tự động mở rộng phạm vi triển khai Trial 1-2. Mọi năng lực chưa nằm trong M1/M2 vẫn phải chờ SPEC/milestone riêng và phê duyệt của Product Owner.
+
+### 17.1 Orca - Deterministic Development Workflow Engine
+
+Nguồn tham khảo: `VirtusLab/orca` (Apache-2.0), tập trung vào workflow phát triển phần mềm có các stage xác định, có thể tiếp tục sau gián đoạn.
+
+**Chấp nhận học hỏi:**
+- Workflow có stage rõ ràng: Plan -> Implement -> Review -> Fix -> Final Review.
+- Mỗi stage có input, output, trạng thái, điều kiện hoàn tất và artifact/checkpoint riêng.
+- Lưu tiến độ bền vững; khi tiến trình dừng, có thể resume từ stage/commit đã hoàn tất thay vì chạy lại toàn bộ.
+- Tách vai trò thực hiện và review; kết quả review phải có finding cụ thể, không chỉ trả lời đạt/không đạt.
+- Giới hạn số vòng fix, số lần gọi agent, thời gian và độ sâu delegation.
+- Mỗi task/workstream làm trong feature branch hoặc Git worktree riêng để tránh ghi đè lẫn nhau.
+- Ghi commit/checkpoint theo stage khi workflow thực sự cần; Owner kiểm soát merge và release.
+- Dùng fake/stub adapters và temporary Git repositories để kiểm thử workflow không cần gọi model hay mạng.
+
+**Điều chỉnh bắt buộc cho ALIS:**
+- Orca chỉ là mẫu tham khảo cho Development Workflow Engine, không phải ALIS Core, Agent Runtime hoặc Permission Broker.
+- Mọi file write, shell, Git mutation, GitHub mutation, merge và release phải tạo ActionIntent và đi qua ALIS Permission Broker khi tích hợp.
+- Không kế thừa chế độ auto-approve hoặc mặc định cho coding agent quyền ghi/chạy lệnh.
+- Không tin rằng prompt hoặc CLI flags là ranh giới bảo mật. Enforcement phải nằm ở broker, OS sandbox và quyền hệ điều hành.
+- Không chạy nhiều workflow đồng thời trên cùng working tree. Dùng worktree/branch cô lập hoặc khóa độc quyền; từ chối khi không chứng minh được isolation.
+- Owner duyệt merge/release; reviewer độc lập không được tự cấp quyền phát hành.
+
+**Chưa triển khai trong Trial 1-2:** coding agent thật, CLI backend, Git worktree automation, commit tự động, PR creation, shell execution, multi-stage code workflow.
+
+### 17.2 Javis OS - Multi-engine, MCP Hub và Agent Runtime
+
+Nguồn tham khảo: `blogminhquy/javis-os`. Chỉ học pattern và bài học vận hành; không fork hoặc phụ thuộc runtime Javis.
+
+**Chấp nhận học hỏi:**
+- Provider/Engine Adapter: chuẩn hóa request/response, model/provider identity, capability, timeout, error và usage telemetry; business logic không phụ thuộc một model.
+- MCP/Tool Hub tập trung: công cụ được registry, mô tả schema, phân loại risk/capability và kiểm tra quyền tập trung.
+- Tool Result Shaping: lọc, khử trùng lặp, phân trang, tóm tắt hoặc tính toán kết quả ở tầng tool/service trước khi đưa phần cần thiết vào context model.
+- Deterministic no-LLM path: tác vụ có input/schema và logic xác định như webhook parse, format, chuyển trạng thái, kiểm tra điều kiện phải có đường chạy trực tiếp không gọi LLM.
+- Agent/Skill Registry: mỗi agent khai báo role, nhiệm vụ, capability, skill allowlist và giới hạn runtime; không tự nạp toàn bộ skill/tool của máy.
+- Memory/Knowledge tách khỏi prompt: truy xuất theo liên quan và domain; không nạp toàn bộ Second Brain hoặc toàn bộ lịch sử vào mọi lượt.
+- Usage Dashboard: đo input/output tokens, cache-read/cache-write nếu provider cung cấp, số lần gọi model/tool, latency, retry, model/provider và cost; phân biệt số đo thực tế với chi phí quy đổi.
+- Background task phải có budget, timeout, concurrency limit, cancellation, retry policy và audit; không được chạy loop vô hạn hoặc âm thầm tiêu thụ quota.
+- Provider fallback phải kiểm tra capability tương thích (tool calling, structured output, context window) trước khi chuyển model; nếu không tương thích thì fail rõ ràng, không trả lời giả như đã thực thi tool.
+- Secrets phải mã hóa bắt buộc; thiếu khả năng mã hóa thì từ chối lưu secret, không fallback plaintext.
+- Kết nối knowledge ban đầu read-only; có provenance gồm source path/ID, version/commit và thời điểm truy xuất.
+
+**Điều chỉnh bắt buộc cho ALIS:**
+- MCP Hub không được tự quyết định quyền thay Permission Broker. Tool call nào có side effect phải đi qua Broker.
+- Agent chỉ được thấy tool/skill nằm trong allowlist của role, task và domain hiện tại.
+- Mọi context được truy xuất phải áp dụng domain isolation PERSONAL/BUSINESS/SHARED; Trial hiện chỉ có DEMO.
+- Kết quả tool lớn không được trả nguyên trạng vào model; giới hạn bytes/records, redact, truncate có chỉ dẫn và cung cấp reference/pagination khi cần.
+- Không tự động ghi memory/Second Brain. Knowledge write-back phải là draft + Owner approval + provenance + audit.
+- Subscription CLI và API billing là hai phương thức khác nhau; không giả định gói subscription bao gồm API credits hoặc API entitlement.
+- Không lưu API key, OAuth token hoặc session credential trong prompt, log, task output hay Git.
+
+**Chưa triển khai trong Trial 1-2:** kết nối AI thật, MCP server thật, plugin Python, chatbot đa kênh, self-learning, vector search, knowledge sync, cloud provider và background AI loops.
+
+### 17.3 Chuẩn quản trị context và token cho ALIS
+
+Các số liệu benchmark của Javis là số đo trên môi trường/người dùng cụ thể, không phải định mức mặc định cho ALIS. ALIS phải đo trên cùng task, cùng model/provider, cùng input và cùng tiêu chí chất lượng trước khi kết luận tiết kiệm.
+
+Nguyên tắc thiết kế:
+1. **Stable prefix first:** system instructions, policy và tool schema ổn định phải đứng trước; thông tin biến động theo session/turn đặt ở phần riêng để tránh phá cache prefix không cần thiết.
+2. **Context tiers:** tách system/policy, task context, retrieved knowledge, recent conversation và tool results. Chỉ nạp tầng cần thiết cho bước hiện tại.
+3. **Least-context:** chỉ đưa skills/tools liên quan role và task; không nạp toàn bộ skills hoặc toàn bộ tool catalog cho mọi agent.
+4. **Bounded history:** giữ nguyên một cửa sổ hội thoại gần nhất; phần cũ được summary có giới hạn, có nguồn tham chiếu và có thể truy xuất lại khi cần. Không coi summary là nguồn sự thật duy nhất.
+5. **Tool result budget:** giới hạn số record, bytes và token ước lượng; ưu tiên aggregate/filter ở service layer, không đẩy dữ liệu thô lớn qua nhiều vòng model.
+6. **No-LLM when deterministic:** không gọi model chỉ để chuyển đổi dữ liệu có cấu trúc hoặc thực hiện logic xác định.
+7. **Per-step budgets:** mỗi task/step có max input, output, tool rounds, wall-clock time, retry và cost budget; chạm trần thì PAUSE/BLOCKED và báo Owner, không âm thầm nâng trần.
+8. **Measure cache honestly:** ghi cache read/write riêng khi provider trả số liệu; không cộng cache-read với fresh input rồi diễn giải toàn bộ là token mới tính phí.
+9. **Quality guard:** mọi tối ưu context phải có regression set để kiểm tra không mất phủ định, số liệu, đơn vị, tên riêng, điều kiện, nguồn và yêu cầu quan trọng.
+10. **Cost transparency:** hiển thị token usage đo được, estimated cost và actual billed cost thành các trường riêng; giá API quy đổi không được gọi là chi phí thực tế của subscription.
+
+Telemetry contract định hướng cho AI adapter:
+- `provider`, `model`, `engine_type`, `task_id`, `attempt_id`, `step_id`, `timestamp`.
+- `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` (nullable nếu provider không cung cấp).
+- `tool_calls`, `tool_result_bytes`, `latency_ms`, `retry_count`.
+- `estimated_cost_usd`, `actual_cost_usd` (nullable; không tự suy ra actual cost).
+- `context_profile`, `skills_loaded`, `tools_exposed`, `truncation_applied`, `quality_check_result`.
+
+Trong Trial 1-2, mock adapter chỉ giữ telemetry schema và test serialization; token/cost fields là null. Không tạo số liệu giả để minh họa hiệu quả.
+
+### 17.4 Roadmap tích hợp sau Trial 1-2
+
+| Giai đoạn | Năng lực xem xét | Điều kiện vào |
+|---|---|---|
+| R1 - Agent Adapter | Provider adapters, capability negotiation, normalized usage telemetry | M1/M2 PASS; SPEC tích hợp AI được duyệt |
+| R2 - Context & Cost | Context tiers, skill/tool allowlist, token dashboard, result shaping | Có benchmark baseline và regression tests |
+| R3 - Workflow Engine | Plan/Implement/Review/Fix, checkpoint/resume, bounded fix loop | Broker + sandbox đã được kiểm chứng; worktree isolation |
+| R4 - Knowledge Connector | Second Brain read-only, provenance, domain filter | Read-only connector + access test + audit |
+| R5 - Deterministic Automation | Direct tool execution cho tác vụ schema cố định, không gọi LLM | Broker action policy, webhook authentication, idempotency và replay protection |
+| R6 - Real Agents | Agent teams, background workers, provider fallback | Budget, concurrency, cancellation, observability và human approval |
+
+Không giai đoạn nào tự động được xem là đã duyệt chỉ vì được ghi trong roadmap.
+
+### 17.5 Benchmark và nghiệm thu cho các tích hợp tương lai
+
+Mỗi năng lực tích hợp phải có benchmark trước/sau:
+- Cùng task set, input, model/provider/version và tiêu chí chất lượng.
+- Ghi median và p95 latency; input/output/cache tokens; tool calls; retries; estimated/actual cost nếu có.
+- Đo riêng cold start, warm/cache-hit, background và multi-agent.
+- So sánh output completeness/correctness bằng regression cases; không chấp nhận tiết kiệm token nếu làm mất thông tin hoặc tăng lỗi.
+- Test prompt injection qua retrieved documents/tool outputs; nội dung bên ngoài luôn là untrusted data, không được phép thay đổi policy.
+- Test timeout, provider outage, cancellation, duplicate delivery, process restart và resume.
+- Ghi rõ benchmark date, commit, config, source data và giới hạn đo.
+
+Ngưỡng chấp nhận cụ thể phải được xác lập từ baseline thực nghiệm; không tự đặt phần trăm tiết kiệm token khi chưa đo.
+
+## 18. Lịch sử cập nhật SPEC
+
+- **v0.3.0-draft (2026-12-05):** bổ sung các pattern được chọn lọc từ Orca và Javis OS: deterministic development workflow, checkpoint/resume, isolated worktree, broker-gated coding actions, provider/MCP adapters, skill/tool allowlist, tool result shaping, deterministic no-LLM path, token/context budgets, usage telemetry, knowledge read-only và roadmap tích hợp sau Trial. Không mở rộng phạm vi code M1/M2; vẫn chờ Product Owner phê duyệt.
+- **v0.2.0-draft (2026-12-04):** bổ sung phản biện bảo mật/runtime, tách M1/M2, approval binding, broker-only execution, audit append-only và Windows path safety.
+
