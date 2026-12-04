@@ -426,7 +426,7 @@ Quy trình:
 | PO-07 | Policy | Deny-by-default, role matrix; draft cần approval |
 | PO-08 | Reviewer Reject | BLOCKED; Owner quyết định Retry tạo attempt mới; không auto-rework |
 | PO-09 | Repo | Feature branch; bảo toàn main/archive HSE |
-| PO-10 | Data | DEMO fixtures בלבד |
+| PO-10 | Data | DEMO fixtures only |
 
 ## 15. Giới hạn và giả định
 
