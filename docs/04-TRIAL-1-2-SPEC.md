@@ -3,7 +3,7 @@ document: ALIS OS Trial 1-2 Specification
 version: 0.3.0-draft
 status: DRAFT_FOR_PRODUCT_OWNER_REVIEW
 owner: Huỳnh Trọng Nghĩa
-date: 2026-12-04
+date: 2026-12-05
 scope: local-only prototype
 supersedes: 0.2.0-draft
 ---
