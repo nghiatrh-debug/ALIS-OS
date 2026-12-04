@@ -1,303 +1,442 @@
 ---
 document: ALIS OS Trial 1-2 Specification
-version: 0.1.0-draft
+version: 0.2.0-draft
 status: DRAFT_FOR_PRODUCT_OWNER_REVIEW
 owner: Huỳnh Trọng Nghĩa
 date: 2026-12-04
 scope: local-only prototype
+supersedes: 0.1.0-draft
 ---
 
 # ALIS OS - SPEC Trial 1-2: Agent Workspace & Permission Broker
 
-> Trạng thái: DRAFT. Tài liệu này chưa phải lệnh triển khai code. Chỉ bắt đầu phát triển sau khi Product Owner duyệt SPEC.
+> **Trạng thái: DRAFT v0.2.0 – CHỜ PRODUCT OWNER DUYỆT.** Chưa được bắt đầu code. Bản này tiếp thu phản biện độc lập của Gemini (Strange), đã được Tổng quản chọn lọc và điều chỉnh theo phạm vi MVP và quy trình CMD-OFFICE.
 
 ## 1. Mục tiêu
 
-Xây dựng prototype local-only trên Windows để kiểm chứng hai năng lực lõi trước khi mở rộng ALIS OS:
+Xây dựng prototype local-only trên Windows để kiểm chứng hai năng lực:
 
-1. **Trial 1 - Agent Workspace & Task Runtime:** tạo, giao, theo dõi và kết thúc tác vụ qua một workspace; có trạng thái chuẩn, event log và checkpoint.
-2. **Trial 2 - Permission Broker:** mọi hành động của agent đi qua lớp kiểm soát quyền tập trung; mặc định từ chối, chỉ cho phép đúng action/resource/scope đã được duyệt.
+- **M1 – Trial 1: Agent Workspace & Task Runtime:** tạo, phân rã, giao, theo dõi, tạm dừng, tiếp tục và kết thúc task; có state machine, task steps, attempts, checkpoint và audit.
+- **M2 – Trial 2: Permission Broker:** mọi action intent phải qua Broker; deny-by-default, fail-closed, approval gắn chính xác nội dung và lần chạy, single-use atomic; executor không thể bị agent gọi trực tiếp.
 
-Prototype chứng minh được khả năng điều phối có kiểm soát, không nhằm tạo một trợ lý AI tự động toàn quyền.
+Mục tiêu là kiểm chứng Control Plane có điều phối và kiểm soát quyền. Không xây trợ lý AI tự động toàn quyền.
 
-## 2. Phạm vi triển khai
+## 2. Phạm vi
 
 ### 2.1 Bao gồm
 
-- Một người dùng chủ sở hữu; một workspace local.
-- Ba vai trò agent mô phỏng:
-  - **Orchestrator:** nhận task, phân rã thành bước, giao việc.
-  - **Researcher:** xử lý dữ liệu fixture trong workspace demo.
-  - **Reviewer:** kiểm tra kết quả, trả đạt/không đạt và nêu lý do.
-- Task Registry và state machine.
-- Append-only event/audit log.
-- Checkpoint tối thiểu để tạm dừng và tiếp tục task.
-- Permission Broker kiểm tra actor, action, resource, domain, approval và thời hạn.
-- Giao diện web responsive/PWA chạy local.
-- Backend API và database local.
-- Mock agent adapters và mock actions; chưa gọi dịch vụ AI bên ngoài.
-- Bộ dữ liệu DEMO có thể reset độc lập.
+- Một Owner, một local workspace, domain duy nhất `DEMO`.
+- Ba mock agents: Orchestrator, Researcher, Reviewer.
+- Modular monolith trong FastAPI, tách module logic: `orchestrator/`, `agents/`, `broker/`, `executors/`, `audit/`, `auth/`.
+- Task Registry, Task Steps, state machine, attempt, checkpoint, idempotency và optimistic locking.
+- Permission Broker, policy matrix theo role, approval, revoke và audit.
+- Single-owner local authentication cho giao diện và API Owner.
+- Sandboxed mock executor chỉ thao tác fixture/output trong demo sandbox.
+- Responsive Web mobile-first, không triển khai Service Worker/PWA trong Trial.
+- PostgreSQL local, migrations versioned, seed DEMO và scripts vận hành Windows.
+- Kiểm thử tự động backend, security, concurrency và frontend smoke/E2E.
 
 ### 2.2 Không bao gồm
 
-- Kết nối GPT/Claude/Gemini thật hoặc sử dụng subscription/API key.
-- Google Drive, Gmail, Zalo, Telegram, OneDrive hoặc dữ liệu PMH.
-- Kết nối Second Brain thật.
-- Gửi email/tin nhắn, duyệt hoặc ký hồ sơ.
-- Sửa/xóa file bên ngoài thư mục sandbox.
+- Kết nối GPT/Claude/Gemini thật, CLI/API provider hoặc dùng subscription.
+- Google Drive, Gmail, Zalo, Telegram, OneDrive, Second Brain hoặc dữ liệu PMH.
+- Gửi email/tin nhắn, ký/duyệt hồ sơ thật.
+- File write/delete ngoài demo sandbox; arbitrary filesystem path hoặc shell command.
 - Browser automation, Computer Use hoặc điều khiển máy tính.
-- Cloud hosting, multi-user, multi-tenant, mobile push.
-- Tự động tạo Git branch/worktree.
-- Vector database, GraphRAG, Redis, Kafka, Kubernetes.
-- Bất kỳ kết nối production nào.
+- Cloud, multi-user, multi-tenant, OIDC/OAuth, mobile push.
+- PWA installability/Service Worker.
+- Git worktree automation, vector DB, GraphRAG, Redis, Kafka, Celery, Kubernetes.
+- Hash-chain audit, distributed workflow/DAG, production connectors và production credentials.
 
-## 3. Nguyên tắc bắt buộc
+## 3. Nguyên tắc bảo mật bắt buộc
 
-1. **Local-only:** bind service vào loopback; không mở public endpoint.
-2. **Deny-by-default:** không có quyền nếu policy không khai báo rõ.
-3. **Fail-closed:** thiếu approval, approval hết hạn, sai resource, timeout hoặc lỗi broker đều phải deny.
-4. **Server-side enforcement:** backend kiểm tra quyền ở mỗi lần thực thi; không dựa vào trạng thái nút trên UI.
-5. **Domain isolation:** Trial chỉ dùng domain `DEMO`; chưa cấp quyền PERSONAL/BUSINESS/SHARED.
-6. **Sandbox:** file action (nếu có trong demo) chỉ được thao tác trong thư mục demo được cấu hình.
-7. **Audit append-only:** không cho UI/API sửa hoặc xóa audit event đã ghi.
-8. **No secrets in repo/log:** không lưu API key, OAuth token, mật khẩu, cookie hoặc credential.
-9. **No production capability:** không có credential hoặc route để gọi production.
-10. **Human owner control:** chủ sở hữu có thể dừng task và thu hồi approval.
+1. **Local-only:** Web/API/DB chỉ bind loopback; không mở LAN/public endpoint. Không dùng tunnel.
+2. **Owner authentication:** mọi API đọc dữ liệu riêng tư và mọi mutation Owner đều yêu cầu Owner Session hợp lệ. Không coi localhost là xác thực.
+3. **Owner/Agent separation:** Owner Session và Internal Agent Context là hai principal riêng. Agent không có endpoint hoặc capability approve/deny/revoke.
+4. **CSRF/Origin protection:** session cookie HttpOnly, Secure khi phù hợp môi trường, SameSite=Strict; mutation yêu cầu CSRF token; kiểm tra Host và Origin theo allowlist local chính xác. Từ chối request thiếu/sai Origin hoặc Host ngoài allowlist.
+5. **Deny-by-default / fail-closed:** thiếu policy, DB/broker lỗi, timeout, sai scope, approval hết hạn/thu hồi/đã dùng đều DENY; không fallback sang allow.
+6. **Broker-only execution:** agent chỉ trả ActionIntent dữ liệu thuần. Chỉ PermissionBroker được quyền gọi ExecutorRegistry/ActionExecutor.
+7. **Approval binding:** approval gắn task, attempt, step, actor, role, action, resource, domain, payload hash và resource version; không dùng approval chung.
+8. **Single-use atomic:** approval được tiêu thụ bằng thao tác atomic trong PostgreSQL; chỉ một execution được nhận quyền.
+9. **Domain isolation:** Trial chỉ chấp nhận `DEMO`; PERSONAL/BUSINESS/SHARED không được khởi tạo hoặc truy cập.
+10. **Sandbox:** không nhận path thô từ client/agent; resource_id ánh xạ qua allowlist. Chặn traversal, UNC, drive khác, symlink/junction và đường dẫn ngoài root.
+11. **Audit append-only:** PostgreSQL trigger chặn UPDATE/DELETE; runtime DB role không sở hữu bảng và chỉ có SELECT/INSERT.
+12. **No secrets:** không commit secret, token, cookie, credential hoặc dữ liệu nhạy cảm; redact log và chạy secret scan.
+13. **No production capability:** không có credential, route hoặc executor production.
+14. **Owner control:** Owner có thể pause/cancel task và revoke approval. Không tự thực hiện hành động nhạy cảm khi Owner chưa duyệt.
+
+**Giới hạn threat model:** Local authentication và Host/Origin/CSRF guard bảo vệ khỏi web-origin abuse và truy cập local không có session. Chúng không thể bảo đảm chống lại malware hoặc tiến trình độc hại đã chạy với cùng quyền Windows của Owner. Trial không được quảng bá localhost như một ranh giới bảo mật tuyệt đối.
 
 ## 4. Luồng nghiệp vụ
 
-1. Chủ sở hữu tạo task ở trạng thái Draft.
-2. Chủ sở hữu submit task; hệ thống chuyển sang Queued.
-3. Orchestrator mô phỏng phân rã task thành các bước.
-4. Task được giao cho Researcher hoặc Reviewer theo role.
-5. Mỗi agent nhận đúng input đã được cấp; mọi action đều yêu cầu Permission Broker quyết định.
-6. Nếu action cần phê duyệt, task chuyển sang Awaiting Approval và UI hiển thị nội dung yêu cầu.
-7. Chủ sở hữu approve hoặc deny một yêu cầu cụ thể.
-8. Khi được approve, broker kiểm tra lại toàn bộ scope trước khi cho mock action chạy.
-9. Reviewer đánh giá output; task chuyển Review rồi Done hoặc Blocked.
-10. Tại mọi thời điểm chủ sở hữu có thể Cancel; sự kiện được ghi audit.
+1. Owner đăng nhập local và tạo task DRAFT.
+2. Owner submit; hệ thống tạo attempt và chuyển task QUEUED.
+3. Orchestrator tạo tối đa 5 task_steps, không tạo subtask đệ quy.
+4. Mock AgentAdapter nhận context giới hạn và trả AgentStepResult/ActionIntent; adapter không tự thực thi action.
+5. Orchestrator chuyển mọi ActionIntent tới PermissionBroker.
+6. Broker kiểm tra principal, policy, role, domain, resource allowlist và payload.
+7. Nếu ALLOW, Broker gọi Executor qua registry được bảo vệ và ghi audit.
+8. Nếu REQUIRES_APPROVAL, Broker tạo permission_request; task chuyển AWAITING_APPROVAL và checkpoint.
+9. Owner xem nội dung/payload thực tế rồi approve/deny. Approval chỉ có hiệu lực cho đúng attempt/step/payload/resource version.
+10. Khi tiếp tục, Broker tính lại scope hash và atomic-consume approval trước khi executor chạy.
+11. Reviewer trả ACCEPT hoặc REJECT. ACCEPT đưa task DONE; REJECT đưa task BLOCKED.
+12. DENY/EXPIRED/REVOKED đưa task BLOCKED với reason_code. Owner quyết định Retry (attempt mới) hoặc Cancel.
+13. Owner có thể Pause task đang QUEUED/RUNNING; Resume tiếp tục từ checkpoint hợp lệ.
+14. Mọi transition, quyết định quyền và execution đều tạo audit event.
 
-## 5. Task lifecycle
+## 5. Task state machine
 
-Các trạng thái chuẩn:
+### 5.1 Trạng thái
 
 - `DRAFT`
 - `QUEUED`
 - `RUNNING`
 - `AWAITING_APPROVAL`
+- `PAUSED`
 - `REVIEW`
-- `DONE`
 - `BLOCKED`
 - `FAILED`
+- `DONE`
 - `CANCELLED`
 
-Quy tắc:
-- Chỉ cho phép chuyển trạng thái theo transition table được định nghĩa trong backend.
-- `DONE`, `CANCELLED` là trạng thái kết thúc; không tự khởi chạy lại.
-- Retry task `FAILED` phải tạo attempt mới, liên kết task gốc và ghi audit.
-- Resume phải dùng checkpoint hợp lệ; không được bỏ qua bước approval.
-- Không cho agent tự chuyển task sang `DONE` nếu chưa qua Reviewer.
+### 5.2 Transition table
+
+| Trạng thái hiện tại | Sự kiện/điều kiện | Trạng thái tiếp theo | Actor |
+|---|---|---|---|
+| DRAFT | submit hợp lệ | QUEUED | Owner |
+| QUEUED | worker nhận task | RUNNING | Runtime |
+| QUEUED | owner pause | PAUSED | Owner |
+| RUNNING | action cần approval | AWAITING_APPROVAL | Broker/Runtime |
+| RUNNING | hết steps, gửi review | REVIEW | Runtime |
+| RUNNING | owner pause | PAUSED | Owner |
+| RUNNING | lỗi không retry được | FAILED | Runtime |
+| AWAITING_APPROVAL | Owner approve hợp lệ | QUEUED | Owner/Broker |
+| AWAITING_APPROVAL | DENY / EXPIRED / REVOKED | BLOCKED | Owner/Broker |
+| AWAITING_APPROVAL | owner cancel | CANCELLED | Owner |
+| PAUSED | owner resume | QUEUED | Owner |
+| REVIEW | Reviewer ACCEPT | DONE | Reviewer |
+| REVIEW | Reviewer REJECT | BLOCKED | Reviewer |
+| BLOCKED | owner retry (attempt mới) | QUEUED | Owner |
+| FAILED | owner retry (attempt mới) | QUEUED | Owner |
+| DRAFT/QUEUED/RUNNING/PAUSED/BLOCKED/FAILED | owner cancel | CANCELLED | Owner |
+
+Quy tắc bổ sung:
+- `DONE` và `CANCELLED` là terminal; không retry trực tiếp. Muốn làm lại phải tạo task mới.
+- `BLOCKED` chỉ được tiếp tục bằng Owner Retry tạo attempt mới; không tự động rework trong Trial.
+- Retry không tái sử dụng approval của attempt cũ.
+- `PAUSED` chỉ do Owner yêu cầu. Không pause khi đang ở AWAITING_APPROVAL; Owner có thể deny/cancel hoặc để request hết hạn.
+- Resume khởi chạy từ checkpoint hợp lệ và không bỏ qua approval.
+- Mỗi transition dùng optimistic locking qua `version`; transition không hợp lệ trả conflict.
+- Runtime không được tự gán DONE; chỉ Reviewer ACCEPT mới hoàn tất task.
 
 ## 6. Permission Broker
 
-### 6.1 Request contract
+### 6.1 ActionIntent / Permission Request
 
-Mỗi yêu cầu quyền tối thiểu có:
+Mỗi ActionIntent là dữ liệu thuần, tối thiểu gồm:
 
-- `request_id`
-- `task_id`
-- `actor_id` và `actor_role`
-- `action` (ví dụ: `demo.read`, `demo.draft.create`, `demo.execute`)
+- `intent_id`, `task_id`, `attempt_id`, `step_id`
+- `actor_id`, `actor_role`
+- `action`
 - `resource_type`, `resource_id`
-- `domain` (Trial này chỉ chấp nhận `DEMO`)
-- `requested_scope`
-- `reason`
-- `created_at`
-- `expires_at` nếu là approval request
+- `domain`
+- `payload` (được canonicalize trước khi hash)
+- `resource_version` (nếu resource có version)
+- `reason` (chỉ để giải thích, không phải căn cứ cấp quyền)
+
+Permission request bổ sung `request_id`, `created_at`, `expires_at`, `status`, `policy_version`.
 
 ### 6.2 Decision
 
-Broker chỉ trả một trong:
-
+Broker chỉ trả:
 - `ALLOW`
 - `DENY`
 - `REQUIRES_APPROVAL`
 
-Mỗi quyết định phải ghi:
-- Policy/version được áp dụng.
-- Actor, task, action, resource, domain.
-- Kết quả và reason code.
-- Thời điểm quyết định.
-- Approval ID/approver nếu có.
+Mỗi quyết định ghi actor, task/attempt/step, action, resource, domain, policy_version, outcome, reason_code, timestamp và approval/execution reference nếu có.
 
-### 6.3 Approval rules
+### 6.3 Approval binding và single-use
 
-- Approval gắn với đúng task + actor/role + action + resource + scope.
-- Không dùng approval chung kiểu “cho phép mọi thứ”.
-- Approval có thời hạn và có thể thu hồi.
-- Thay đổi action/resource/scope làm approval cũ không còn hiệu lực.
-- Timeout hoặc không có phản hồi = DENY.
-- Approval không tự động cấp quyền cho lần chạy khác.
+Canonical payload:
+- JSON canonicalization xác định encoding UTF-8, thứ tự key ổn định, biểu diễn số/chuỗi ổn định; loại bỏ trường không thuộc payload action.
+- `payload_hash = SHA256(canonical_payload)`.
+- `scope_hash = SHA256(canonical_json({task_id, attempt_id, step_id, actor_id, actor_role, action, resource_type, resource_id, domain, payload_hash, resource_version, policy_version}))`.
 
-### 6.4 Trial policy
+Approval phải lưu tối thiểu:
+- `approval_id`, `request_id`, `scope_hash`, `payload_hash`, `attempt_id`, `step_id`
+- `decision`, `approver_id`, `expires_at`, `revoked_at`
+- `consumed_at`, `consumed_by_execution_id`
 
-| Action | Mặc định | Điều kiện |
-|---|---|---|
-| `demo.read` | DENY nếu chưa có policy | Chỉ fixture thuộc DEMO allowlist |
-| `demo.draft.create` | REQUIRES_APPROVAL | Chỉ tạo output trong demo workspace |
-| `demo.execute` | DENY | Không triển khai side effect thật |
-| `external.*` | DENY | Không có external connector trong Trial |
-| `production.*` | DENY | Không tồn tại capability production |
+Khi thực thi, Broker tính lại hash từ intent hiện tại và thực hiện trong transaction:
+1. Lock/atomic update approval chỉ khi ID + scope_hash khớp, decision APPROVED, chưa consumed, chưa revoked và chưa hết hạn.
+2. Ghi execution record với unique execution/idempotency key.
+3. Chỉ khi đúng một approval được consume mới được chuyển execution sang Executor.
+4. Hai request đồng thời chỉ một request được consume thành công; request còn lại DENY.
+5. Payload, resource version, attempt, step hoặc policy thay đổi đều làm approval cũ không hợp lệ.
 
-## 7. Mô hình dữ liệu tối thiểu
+Không tuyên bố exactly-once cho side effect ngoài transaction. Trial chỉ dùng mock executor idempotent trong sandbox; execution_id là khóa chống chạy lặp. Nếu process lỗi sau khi consume nhưng trước khi hoàn tất, execution được đánh dấu cần Owner xử lý/Retry bằng attempt mới; không tự tiêu thụ lại approval.
 
-Các bảng/aggregate đề xuất:
+### 6.4 Role × Action × Resource Policy Matrix
+
+| Role | Action | Resource | Quyết định |
+|---|---|---|---|
+| Orchestrator | `demo.read` | Task/fixture trong DEMO allowlist | ALLOW theo policy |
+| Orchestrator | `demo.draft.create` | Output của task hiện tại | DENY; không tự tạo nội dung |
+| Researcher | `demo.read` | Fixture được gán cho task | ALLOW |
+| Researcher | `demo.draft.create` | Draft trong sandbox của task | REQUIRES_APPROVAL |
+| Reviewer | `demo.read` | Fixture và output thuộc task hiện tại | ALLOW |
+| Reviewer | `demo.draft.create` | Mọi resource | DENY |
+| Mọi Agent role | `demo.file.write`, `demo.file.delete`, `demo.send`, `demo.execute` | Mọi resource | DENY |
+| Mọi Agent role | `external.*`, `production.*` | Mọi resource | DENY |
+| Owner | approve/deny/revoke/pause/resume/cancel/retry | Task/request thuộc workspace | Chỉ qua Owner Session + policy |
+
+Action taxonomy chuẩn: `read`, `draft.create`, `write/update`, `delete`, `send`, `execute`. Trial chỉ triển khai read và draft.create có kiểm soát; các action còn lại phải DENY.
+
+### 6.5 Broker-mediated execution
+
+- AgentAdapter chỉ được trả `AgentStepResult` và danh sách `ActionIntent`; không được nhận filesystem handle, DB session quyền cao hoặc Executor reference.
+- Orchestrator chỉ được chuyển intent tới PermissionBroker.
+- PermissionBroker là điểm vào duy nhất nắm ExecutorRegistry.
+- Executor không được expose thành API trực tiếp.
+- Architecture test dùng AST/import-linter xác nhận `agents/` và `orchestrator/` không import `executors/`; chỉ `broker/` được phép gọi executor.
+- Mọi executor invocation phải có Broker decision + audit + execution_id hợp lệ.
+
+## 7. AgentAdapter và giới hạn runtime
+
+### 7.1 AgentAdapter contract
+
+Input `AgentExecutionContext`:
+- `task_id`, `attempt_id`, `step_id`, `domain`
+- `instructions`
+- `allowed_inputs` (resource IDs, không phải raw filesystem path)
+- `cancellation_token`
+- `deadline_at`
+
+Output `AgentStepResult`:
+- `status`: COMPLETED / NEEDS_APPROVAL / FAILED / CANCELLED
+- `summary`
+- `artifacts` (metadata/resource IDs)
+- `requested_intents: ActionIntent[]`
+- `telemetry`: `tokens_in`, `tokens_out`, `latency_ms`, `cost_usd` (nullable placeholder; mock Trial để null)
+
+Adapter không thực thi intent. Adapter không được tự thay đổi task state, approval hoặc audit.
+
+### 7.2 Giới hạn Trial
+
+- Tối đa 5 steps/task.
+- Tối đa 30 giây/step.
+- Không tạo subtask đệ quy; `max_depth = 1`.
+- Tối đa 2 lần Owner Retry cho một task trong Trial; vượt ngưỡng cần tạo task mới/Owner quyết định.
+- Hủy step phải truyền cancellation token; timeout chuyển FAILED/BLOCKED theo reason code.
+- Agent registry tối thiểu có agent_id, name, role, adapter_type, enabled, capability_version, timeout_sec, allowed_actions.
+
+## 8. Data model tối thiểu
+
+Tất cả bảng nghiệp vụ có `workspace_id` và `domain` khi phù hợp; domain Trial bắt buộc là DEMO. ID UUID; timestamp UTC; UI hiển thị Asia/Ho_Chi_Minh.
 
 - `workspaces`: workspace_id, name, domain, created_at.
-- `tasks`: task_id, workspace_id, title, description, status, created_by, created_at, updated_at.
-- `task_attempts`: attempt_id, task_id, attempt_no, status, started_at, ended_at.
-- `task_assignments`: assignment_id, task_id, agent_id, role, status.
-- `agents`: agent_id, name, role, adapter_type, enabled.
-- `checkpoints`: checkpoint_id, task_id, attempt_id, state_json, created_at.
-- `permission_requests`: request_id, task_id, actor_id, action, resource, domain, scope_json, status, expires_at.
-- `approvals`: approval_id, request_id, approver_id, decision, scope_hash, expires_at, revoked_at.
-- `audit_events`: event_id, occurred_at, correlation_id, task_id, actor_id, event_type, payload_redacted.
+- `tasks`: task_id, workspace_id, domain, title, description, status, created_by, version, created_at, updated_at.
+- `task_attempts`: attempt_id, task_id, workspace_id, domain, attempt_no, status, started_at, ended_at.
+- `task_steps`: step_id, task_id, attempt_id, workspace_id, domain, step_order, assigned_agent_id/role, status, input_json, output_json, version, idempotency_key, started_at, ended_at.
+- `task_assignments`: assignment_id, task_id, attempt_id, step_id, agent_id, role, status.
+- `agents`: agent_id, name, role, adapter_type, capability_version, timeout_sec, allowed_actions, enabled.
+- `checkpoints`: checkpoint_id, task_id, attempt_id, step_id, state_json, created_at.
+- `permission_requests`: request_id, task_id, attempt_id, step_id, workspace_id, domain, actor_id, actor_role, action, resource_type, resource_id, payload_hash, resource_version, scope_hash, policy_version, status, created_at, expires_at.
+- `approvals`: approval_id, request_id, attempt_id, step_id, approver_id, decision, scope_hash, payload_hash, expires_at, revoked_at, consumed_at, consumed_by_execution_id.
+- `executions`: execution_id, request_id, approval_id nullable, idempotency_key, status, started_at, ended_at, result_redacted; unique constraints prevent duplicate execution.
+- `idempotency_records`: principal_id, route, idempotency_key, request_hash, response_status, response_body_redacted, created_at; unique(principal_id, route, idempotency_key).
+- `audit_events`: event_id, occurred_at, correlation_id, workspace_id, domain, task_id, attempt_id, step_id, actor_id, actor_role, action, resource_type, resource_id, outcome, reason_code, policy_version, approval_id, execution_id, event_type, payload_redacted.
 
-Yêu cầu dữ liệu:
-- ID dùng UUID.
-- Timestamp lưu UTC; UI hiển thị Asia/Ho_Chi_Minh.
-- Audit event không update/delete qua ứng dụng.
-- JSON payload không được chứa secret.
-- Có migration versioned và seed DEMO riêng.
+Schema consistency:
+- Không gộp resource_type/resource_id thành một cột resource.
+- Domain trên task phải khớp workspace domain; Broker kiểm tra domain ở mọi query/action.
+- Audit Explorer filter phải được hỗ trợ bởi các trường audit nêu trên.
+- JSON chỉ lưu dữ liệu đã redact; không chứa secret hoặc raw credential.
+- Có Alembic migrations và seed DEMO riêng.
 
-## 8. API contract sơ bộ
+### 8.1 Audit append-only ở PostgreSQL
 
-REST API dưới đây là đề xuất để chốt khi thiết kế kỹ thuật; không phải endpoint đã triển khai.
+- Tạo trigger BEFORE UPDATE OR DELETE trên `audit_events` để raise exception.
+- Runtime role `alis_app` chỉ có SELECT/INSERT trên audit_events, không sở hữu bảng và không có quyền UPDATE/DELETE/TRUNCATE/ALTER.
+- Role migration/admin riêng sở hữu schema và chạy Alembic.
+- Reset DEMO dùng script quản trị riêng, không mở endpoint reset và không sửa/xóa audit lịch sử; reset chỉ làm sạch dữ liệu DEMO nghiệp vụ/sandbox, ghi audit event reset.
+- Hash-chain/tamper-evident signing chưa thuộc Trial.
+
+## 9. API contract
+
+Mọi mutation yêu cầu Owner Session hoặc internal principal phù hợp, `Idempotency-Key`, input validation và optimistic locking. Agent context không được gọi API Owner.
 
 | Method | Path | Mục đích |
 |---|---|---|
-| GET | `/health` | Health check local |
+| GET | `/health` | Health check, không lộ thông tin nhạy cảm |
+| POST | `/api/auth/session` | Tạo Owner Session từ bootstrap secret |
+| POST | `/api/auth/logout` | Hủy session |
 | GET | `/api/workspaces` | Danh sách workspace |
-| POST | `/api/tasks` | Tạo task Draft |
-| GET | `/api/tasks` | Lọc danh sách task |
-| GET | `/api/tasks/{id}` | Chi tiết task và timeline |
+| POST | `/api/tasks` | Tạo task DRAFT |
+| GET | `/api/tasks` | Lọc task |
+| GET | `/api/tasks/{id}` | Chi tiết task/timeline |
 | POST | `/api/tasks/{id}/submit` | Submit task |
-| POST | `/api/tasks/{id}/cancel` | Hủy task |
-| POST | `/api/tasks/{id}/retry` | Tạo attempt mới |
-| GET | `/api/permissions/requests` | Danh sách yêu cầu quyền |
-| POST | `/api/permissions/requests/{id}/approve` | Duyệt đúng request |
-| POST | `/api/permissions/requests/{id}/deny` | Từ chối request |
-| POST | `/api/permissions/requests/{id}/revoke` | Thu hồi approval |
-| GET | `/api/audit` | Truy vấn audit log |
+| POST | `/api/tasks/{id}/pause` | Pause task |
+| POST | `/api/tasks/{id}/resume` | Resume task |
+| POST | `/api/tasks/{id}/cancel` | Cancel task |
+| POST | `/api/tasks/{id}/retry` | Tạo attempt mới từ BLOCKED/FAILED |
+| GET | `/api/permissions/requests` | Danh sách approval requests |
+| POST | `/api/permissions/requests/{id}/approve` | Owner approve đúng request |
+| POST | `/api/permissions/requests/{id}/deny` | Owner deny request |
+| POST | `/api/permissions/requests/{id}/revoke` | Owner revoke approval chưa consume |
+| GET | `/api/audit` | Truy vấn audit |
 
-- Mọi API mutation phải validate input và kiểm tra quyền server-side.
-- API không được nhận arbitrary filesystem path hoặc arbitrary shell command.
-- Error response có mã lỗi ổn định; không trả stack trace hoặc secret ra client.
+API security:
+- Owner session cookie: HttpOnly, SameSite=Strict; Secure khi dùng HTTPS. CSRF token bắt buộc với mutation.
+- Bootstrap secret sinh ngẫu nhiên tại local setup, lưu ngoài repo trong vị trí user-only ACL/Windows Credential Manager; không hardcode hoặc commit.
+- Kiểm tra Host/Origin theo allowlist localhost chính xác; không wildcard subdomain/host.
+- Không cho Agent principal gọi auth/session, approve, deny, revoke, pause, resume, retry hoặc cancel.
+- Idempotency-Key bắt buộc với mọi POST mutation. Cùng key + cùng request hash trả lại kết quả trước; cùng key + payload khác trả conflict.
+- Optimistic locking yêu cầu version hiện tại; stale version trả HTTP 409.
+- Không nhận arbitrary path, shell command, URL hoặc tool name từ client/agent.
 
-## 9. Giao diện người dùng
+## 10. UI/UX
 
-Các màn hình tối thiểu:
+Trial dùng **Responsive Web mobile-first**, không triển khai PWA/Service Worker.
 
-1. **Workspace Overview:** trạng thái hệ thống, task đang chạy/chờ duyệt, hoạt động gần đây.
-2. **Task Board:** danh sách task theo trạng thái; lọc và xem chi tiết.
-3. **Task Detail:** mô tả, agent assignments, tiến trình, checkpoint, output và timeline.
-4. **Approval Inbox:** request cụ thể, actor, action, resource, scope, lý do, thời hạn; nút Approve/Deny.
-5. **Audit Explorer:** lọc theo task, actor, action, outcome và khoảng thời gian.
-6. **Settings/Policy (read-only):** hiển thị policy hiện hành; không cho chỉnh policy trực tiếp ở Trial.
+Bốn màn hình chính:
+1. **Task Board & Overview:** KPI trạng thái + task list/filter.
+2. **Task Detail:** steps, assignments, checkpoint, output, timeline và inline approval.
+3. **Approval Inbox:** actor, action, resource, payload/diff, hash/version, thời hạn; Approve/Deny/Revoke.
+4. **Audit & Policy:** Audit Explorer và Policy read-only trong hai tab.
 
 UX:
-- Responsive, ưu tiên màn hình điện thoại nhưng dùng tốt trên desktop.
-- Nền sáng, thông tin trạng thái rõ.
-- Không dùng màu sắc làm tín hiệu duy nhất; có nhãn chữ.
-- Hành động nguy hiểm phải có xác nhận và giải thích tác động.
-- Không hiển thị nút thực thi external/production.
+- Nền sáng, ưu tiên điện thoại và desktop.
+- Nhãn chữ luôn đi cùng màu trạng thái.
+- Owner session status hiển thị rõ; logout dễ truy cập.
+- Approval phải hiển thị nội dung chính xác sẽ được thực thi, không chỉ hiển thị reason do AI cung cấp.
+- Không có nút external/production action.
+- iPhone được kiểm tra responsive qua browser/devtools; truy cập từ điện thoại thật qua LAN không nằm trong Trial.
 
-## 10. Kiến trúc kỹ thuật đề xuất
+## 11. Windows runtime và vận hành
 
-- Frontend: Next.js + TypeScript + PWA.
-- Backend: FastAPI + Python.
-- Database: PostgreSQL local qua Docker Compose.
-- Orchestration: Python state machine đơn giản; chưa đưa LangGraph vào Trial 1-2.
-- Agent adapters: mock implementations theo interface chung.
-- Migrations: version-controlled SQL/Alembic.
-- Tests: pytest cho backend; frontend test runner được chốt trong implementation plan.
-- Không thêm dịch vụ ngoài nếu chưa chứng minh nhu cầu.
+### 11.1 Runtime baseline
 
-## 11. Kiểm thử bắt buộc
+- Python 3.12.x, khóa dependency bằng `uv.lock`.
+- Node.js 22 LTS, khóa dependency bằng `pnpm-lock.yaml`.
+- PostgreSQL 16.x.
+- Next.js và FastAPI chạy trực tiếp trên Windows để dev/reload.
+- PostgreSQL có thể chạy native hoặc container. Docker Desktop không phải prerequisite; nếu chọn Docker phải xác minh license phù hợp với điều kiện doanh nghiệp. Không yêu cầu Docker nếu chưa được Owner xác nhận.
+- Thêm `.gitattributes` để chuẩn hóa text line endings, tối thiểu `* text=auto eol=lf`; thống nhất Git settings để TREE hash reproducible.
 
-### Functional
-- Tạo, submit, assign, review, complete, cancel task.
-- Transition sai bị từ chối.
-- Retry tạo attempt mới, không ghi đè lịch sử.
-- Resume từ checkpoint giữ đúng state.
+### 11.2 Ports và sandbox
 
-### Permission/security
-- Actor không có role phù hợp bị deny.
-- Resource ngoài DEMO allowlist bị deny.
-- Action `external.*` và `production.*` luôn deny.
-- Approval hết hạn, bị thu hồi hoặc scope mismatch bị deny.
-- Không có approval/timeout/broker unavailable đều deny.
-- Agent không thể gọi action bỏ qua broker.
-- API không chấp nhận arbitrary path hoặc command.
-- Audit không thể sửa/xóa qua API.
-- Secret scan không phát hiện credential trong repository.
+- Web: `127.0.0.1:3010`
+- API: `127.0.0.1:8010`
+- PostgreSQL: `127.0.0.1:5439`
+- Sandbox/data: `%LOCALAPPDATA%\ALIS-OS\demo-sandbox` hoặc thư mục local bị Git ignore, tách khỏi source và user documents.
+- Kiểm tra port trước khi start; nếu bận thì dừng với hướng dẫn rõ, không tự đổi port âm thầm.
 
-### Reliability
-- Backend restart không làm mất task/audit đã commit.
-- Duplicate request không tạo side effect lặp.
-- Database unavailable thì không thực thi action.
-- Reset demo chỉ xóa dữ liệu DEMO, không tác động file hoặc DB khác.
+### 11.3 Windows path safety
 
-## 12. Tiêu chí nghiệm thu
+- Client/agent chỉ truyền resource_id; server map qua allowlist đã cấu hình.
+- Không chấp nhận UNC path, drive khác, device path, raw path, traversal segments.
+- Resolve canonical path và xác nhận nằm dưới sandbox root; từ chối symlink/junction/reparse point và kiểm tra lại ngay trước thao tác.
+- Dùng thao tác file an toàn, hạn chế TOCTOU; output ghi qua temporary file trong sandbox rồi atomic replace.
+- Không cho phép shell execution trong Trial.
 
-| ID | Điều kiện đạt | Bằng chứng |
+### 11.4 Scripts vận hành
+
+Dự kiến có:
+- `scripts/dev-start.ps1`: kiểm tra runtime/port, start PostgreSQL, chạy migrations, start API/Web.
+- `scripts/dev-stop.ps1`: dừng sạch API/Web và database service phù hợp.
+- `scripts/demo-reset.ps1`: chỉ chạy khi môi trường DEMO; xác thực sandbox path và chỉ reset dữ liệu demo; không xóa audit.
+- `scripts/demo-backup.ps1`: backup PostgreSQL DEMO và sandbox fixtures.
+
+Scripts phải kiểm tra environment/path trước thao tác phá hủy; không chạy trên production.
+
+## 12. Kiểm thử và nghiệm thu
+
+### 12.1 M1 – Trial 1: Workspace & Runtime
+
+- Transition table: mọi transition hợp lệ chạy được; mọi transition không hợp lệ trả conflict.
+- Task tạo/submit, tối đa 5 steps, assign mock agents, review ACCEPT/REJECT.
+- Pause/resume từ checkpoint, cancel, retry tạo attempt mới.
+- Idempotency: request lặp không tạo task/step/attempt trùng.
+- Concurrency: hai worker cùng claim task chỉ một worker thành công.
+- AgentAdapter schema validation; adapter không gọi executor.
+- Backend restart không mất task/step/audit đã commit.
+
+### 12.2 M2 – Trial 2: Broker & Security
+
+- Local Auth: thiếu session hoặc secret sai → 401; thiếu/sai CSRF hoặc Host/Origin → 403.
+- Agent principal gọi endpoint Owner → 403.
+- Policy role/resource/domain sai → DENY.
+- Payload đổi sau approval → DENY.
+- Attempt/step/resource_version/policy_version mismatch → DENY.
+- Approval expired/revoked/consumed → DENY.
+- Hai request consume approval đồng thời: chỉ một execution được tạo.
+- Broker unavailable hoặc DB unavailable → không action nào được chạy.
+- Architecture test xác nhận agents/orchestrator không import executors.
+- Path tests: traversal, UNC, drive khác, symlink/junction/reparse point → DENY.
+- DB role app UPDATE/DELETE audit_events → PostgreSQL raise exception.
+- Secret scan không phát hiện credential trong repo.
+- E2E: Owner tạo task → Researcher đọc DEMO → yêu cầu draft → Owner approve → sandbox draft tạo một lần → Reviewer ACCEPT → DONE; audit đầy đủ.
+
+### 12.3 Tiêu chí pass/fail
+
+- 100% test case bắt buộc trong M1/M2 PASS; không chấp nhận skip test bảo mật.
+- 0 Critical/High security finding còn mở.
+- Mọi negative security test phải chứng minh action không xảy ra và audit outcome phù hợp.
+- Không có secret hoặc production connector.
+- Tester và Reviewer độc lập xác nhận cùng commit/TREE.
+- CMD-OFFICE tối đa 2 vòng sửa cho mỗi milestone; sau mỗi vòng phải chạy lại toàn bộ test/review liên quan.
+- M1 PASS là điều kiện vào M2; M2 PASS mới hoàn thành Trial 1–2.
+- Chưa phải release; phát hành cần lệnh riêng của Owner.
+
+## 13. Milestone và quy trình CMD-OFFICE
+
+**M1 – Workspace & Task Runtime**
+- Modular monolith, DB schema/migrations, task_steps, AgentAdapter mock, state machine, checkpoint, idempotency, responsive Task Board/Detail cơ bản.
+- Broker ở chế độ stub deny-all cho write/draft; chỉ cho phép demo.read theo allowlist.
+- M1 nghiệm thu độc lập trước.
+
+**M2 – Permission Broker & Security**
+- Owner local auth/CSRF/Host guard.
+- Policy matrix, payload-bound approval, atomic single-use, revoke/expiry.
+- Broker-mediated Executor, sandbox, audit DB trigger/roles.
+- Approval Inbox, Audit/Policy UI và security suite.
+- M2 nghiệm thu độc lập sau M1.
+
+Quy trình:
+1. Product Owner duyệt SPEC v0.2.0.
+2. Developer triển khai trên feature branch; không sửa main.
+3. Tester độc lập kiểm thử milestone.
+4. Reviewer độc lập rà kiến trúc, bảo mật, diff và acceptance.
+5. Tối đa 2 vòng sửa/milestone; mỗi vòng phải test/review lại cùng phiên bản.
+6. Tạo TREE hash sau khi kiểm tra staged files, secret scan và line endings.
+7. Chỉ push khi Tester PASS, Reviewer cho phép và TREE/hash khớp.
+8. Không phát hành/production nếu Owner chưa ra lệnh riêng.
+
+## 14. PO decisions – đề xuất mặc định của Tổng quản
+
+| ID | Nội dung | Quyết định đề xuất |
 |---|---|---|
-| ALIS-T12-01 | Local app chỉ bind loopback | Config + network check |
-| ALIS-T12-02 | Task lifecycle đúng transition table | Unit/integration tests |
-| ALIS-T12-03 | Retry/checkpoint truy vết được | Test report + audit |
-| ALIS-T12-04 | Mọi action đi qua Permission Broker | Architecture test + integration test |
-| ALIS-T12-05 | Fail-closed với mọi tình huống lỗi approval | Security tests |
-| ALIS-T12-06 | Không truy cập ngoài DEMO allowlist | Security tests |
-| ALIS-T12-07 | Audit append-only | API + DB tests |
-| ALIS-T12-08 | Không có secret và production connector | Secret scan + review |
-| ALIS-T12-09 | Reset demo không tác động dữ liệu ngoài sandbox | Destructive-action test |
-| ALIS-T12-10 | Tester và Reviewer độc lập cùng xác nhận một TREE | Test/review report + TREE hash |
-
-Điều kiện tổng: tất cả tiêu chí bắt buộc đạt; không có Critical/High security finding còn mở; Tester pass; Reviewer cho phép push. Chưa phải phát hành sản phẩm.
-
-## 13. Quy trình phát triển theo CMD-OFFICE
-
-1. Product Owner duyệt SPEC này và các quyết định còn mở.
-2. Developer triển khai trên feature branch; không sửa trực tiếp `main`.
-3. Tester độc lập chạy test suite và lập báo cáo.
-4. Reviewer độc lập rà kiến trúc, bảo mật, diff và tiêu chí nghiệm thu.
-5. Nếu có lỗi, tối đa 2 vòng sửa; sau mỗi vòng chạy lại Tester và Reviewer trên cùng phiên bản.
-6. Tạo TREE hash sau khi rà soát staged files và bảo đảm không có secret.
-7. Chỉ push khi Tester pass, Reviewer cho phép và TREE/hash khớp.
-8. Không phát hành hoặc triển khai production nếu Product Owner chưa ra lệnh riêng.
-
-## 14. Quyết định cần Product Owner chốt
-
-| ID | Nội dung | Đề xuất mặc định |
-|---|---|---|
-| PO-01 | Phạm vi Trial 1-2 | Duyệt đúng phạm vi tại mục 2 |
-| PO-02 | Giao diện | Next.js PWA local |
-| PO-03 | Backend | FastAPI |
-| PO-04 | Database | PostgreSQL Docker local |
-| PO-05 | Agent runtime | Mock adapters, chưa dùng AI thật |
-| PO-06 | Authentication | Single-owner local; chưa có multi-user |
-| PO-07 | Policy | Deny-by-default; action draft cần approval |
-| PO-08 | Repo workflow | Feature branch + PR; giữ nguyên archive HSE |
-| PO-09 | UI language | Tiếng Việt chính, thuật ngữ kỹ thuật song ngữ khi cần |
-| PO-10 | Dữ liệu | Chỉ DEMO fixtures |
+| PO-01 | Milestone | Tách M1 Runtime và M2 Broker/Security; nghiệm thu nối tiếp |
+| PO-02 | UI | Responsive Web mobile-first; hoãn PWA |
+| PO-03 | Backend | FastAPI modular monolith |
+| PO-04 | Database | PostgreSQL 16 local; Docker optional, không bắt buộc |
+| PO-05 | Runtime | Mock AgentAdapters theo contract; chưa gọi AI thật |
+| PO-06 | Authentication | Single-owner local session + CSRF/Host/Origin; không multi-user |
+| PO-07 | Policy | Deny-by-default, role matrix; draft cần approval |
+| PO-08 | Reviewer Reject | BLOCKED; Owner quyết định Retry tạo attempt mới; không auto-rework |
+| PO-09 | Repo | Feature branch; bảo toàn main/archive HSE |
+| PO-10 | Data | DEMO fixtures בלבד |
 
 ## 15. Giới hạn và giả định
 
-- Chưa có thông tin cấu hình máy Windows; chưa pin phiên bản runtime cụ thể.
-- Chưa xác minh điều khoản sử dụng CLI/subscription của từng AI provider; vì vậy Trial không gọi provider.
-- Chưa kết nối Second Brain hoặc bất kỳ nguồn dữ liệu thật nào.
-- Repo `ALIS-OS` hiện được đổi tên từ `hse_app`; nhánh archive bảo toàn mã cũ. SPEC này nằm trên nhánh riêng, không thay đổi `main`.
-- Mọi đề xuất kỹ thuật là baseline cho prototype, có thể điều chỉnh sau khi có bằng chứng kiểm thử và phê duyệt.
+- Chưa xác minh cấu hình thực tế máy Windows; phiên bản runtime ở trên là baseline cần kiểm tra khi chuẩn bị môi trường.
+- Chưa xác minh điều khoản sử dụng CLI/subscription của AI provider; Trial không gọi provider.
+- Docker Desktop licensing phải được xác minh nếu lựa chọn Docker; PostgreSQL native là phương án thay thế.
+- Local Auth không chống được malware chạy cùng quyền Windows Owner.
+- Chưa kết nối Second Brain hoặc nguồn dữ liệu thật.
+- Repo ALIS-OS được đổi tên từ hse_app; nhánh archive bảo toàn mã cũ. SPEC ở nhánh riêng, không thay đổi main.
+- Mọi đề xuất là baseline prototype, chỉ điều chỉnh qua review có bằng chứng và phê duyệt.
 
 ## 16. Phê duyệt
 
@@ -305,4 +444,4 @@ UX:
 - Trạng thái: **Chờ duyệt**
 - Ngày duyệt: Chưa có
 - Phạm vi duyệt: Chưa có
-- Ghi chú: Không bắt đầu code cho đến khi Product Owner xác nhận duyệt SPEC.
+- Ghi chú: **Không bắt đầu code cho đến khi Product Owner xác nhận duyệt SPEC v0.2.0.**
